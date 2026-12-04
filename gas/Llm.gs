@@ -130,10 +130,12 @@ function callProvider_(pv, feature, msgs, opts, P) {
     if (sys && rest.length) rest[0].content = sys + '\n\n' + rest[0].content;
     msgs = rest.length ? rest : [{ role: 'user', content: sys }];
   }
+  // Google 上的 Gemma 4 會先輸出 <thought>…</thought> 思考內容，而且無法關閉：多留額度給它
+  var thinks = /gemma-4/i.test(pv.model) && /generativelanguage\.googleapis\.com/.test(pv.base);
   var payload = JSON.stringify({
     model: pv.model,
     messages: msgs,
-    max_tokens: opts.maxTokens || 400,
+    max_tokens: (opts.maxTokens || 400) + (thinks ? 1200 : 0),
     temperature: opts.temperature == null ? 0.3 : opts.temperature,
     stream: false
   });
@@ -188,7 +190,11 @@ function callProvider_(pv, feature, msgs, opts, P) {
     }
 
     var j = JSON.parse(text);
-    var content = (((j.choices || [])[0] || {}).message || {}).content || '';
+    var content = stripThought_((((j.choices || [])[0] || {}).message || {}).content || '');
+    if (content === null) {            // 思考還沒結束就被截斷：當作這家失敗，換下一個
+      aiLog_(tag, opts.treeId, 'thought_cut', Date.now() - t0, '');
+      throw aiErr_('AI_UPSTREAM', 'AI 暫時無法使用');
+    }
     resetFail_(pv.id);
     aiLog_(tag, opts.treeId, 'ok', Date.now() - t0, (j.usage && j.usage.total_tokens) || '');
     return content;
@@ -302,6 +308,14 @@ function resetFail_(id) {
 }
 
 function aiErr_(code, msg) { return userErr_(code, msg); }
+
+/** 拿掉模型的思考段落；思考沒有收尾（被截斷）回 null。 */
+function stripThought_(text) {
+  var t = String(text || '');
+  t = t.replace(/<(thought|think|thinking)>[\s\S]*?<\/\1>/gi, '');
+  if (/<(thought|think|thinking)>/i.test(t)) return null;
+  return t.replace(/^\s+/, '');
+}
 
 function aiLog_(feature, treeId, status, ms, note) {
   try {
