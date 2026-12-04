@@ -4,7 +4,9 @@
 
 - 前端：GitHub Pages（`docs/`，純 HTML/JS，沒有建置步驟）
 - 後端：Google Apps Script + Google Sheets（`gas/`）
-- 主題：經典聖誕、絨鼠沙沙
+- 主題：經典聖誕、沙沙與朋友們（沙沙 16 款貼圖＋米米、呱滴、曬曬、呼嚕、嘎嘎、石石）
+- 9 種樹 × 9 種背景 × 5 種雪量，2D／3D 可切換（3D 用 Three.js，已放在 `docs/vendor/`）
+- 背景音樂：5 首公有領域的傳統聖誕歌，由瀏覽器用 Web Audio 即時合成八音盒音色，沒有任何錄音檔
 - AI：OpenAI 相容 API（主要 CWA LiteLLM，備援可用 Google AI Studio 的 Gemma）
 
 `config.js` 的 `API_URL` 留空時是**示範模式**，資料只存在瀏覽器，可以直接預覽完整流程（頁面上方可以勾選「假裝已經到聖誕節」測試開箱）。
@@ -100,9 +102,11 @@ Cloudflare 後台 → Turnstile → 新增網站，網域填 `<帳號>.github.io
 
 ---
 
-## 換成正式的絨鼠圖
+## 角色素材
 
-把去背 PNG（正方形、建議 512×512）放進 `docs/assets/chinchilla/`，再到 `docs/js/config.js` 的 `ASSET_OVERRIDES` 取消註解並對應檔名即可。沒有對應的吊飾會繼續使用內建的 SVG 版本。
+`docs/assets/chars/` 裡是從 LINE 貼圖上架包和角色總表切出來的去背圖（WebP，每張約 15 KB）。想加聖誕服裝版本，照 `ASSET_PROMPTS.md` 請 Gemini 產圖即可。
+
+要替換某顆吊飾的圖，在 `docs/js/config.js` 的 `ASSET_OVERRIDES` 對應檔名。
 
 `gas/Ai.gs` 最上方的 `MASCOT_PERSONA` 是沙沙的人設，可以依角色設定書調整。
 
@@ -112,12 +116,18 @@ Cloudflare 後台 → Turnstile → 新增網站，網域填 `<帳號>.github.io
 docs/                 GitHub Pages
   index.html          建樹頁（描述 → AI 設計、即時預覽）
   tree.html           樹頁（掛吊飾、分享、樹主人專區、開箱）
-  js/art.js           所有 SVG 圖：樹、吊飾、絨鼠
+  js/art.js           2D 圖：背景場景、9 種樹、經典吊飾、角色圖對應
+  js/stage.js         舞台：背景＋2D／3D＋雪，兩個頁面共用
+  js/scene3d.js       3D 版（Three.js）
+  js/snow.js          雪花引擎（三層景深、風、點一下搖雪）
+  js/music.js         八音盒背景音樂（Web Audio）
   js/api.js           API 呼叫與示範模式後端
   js/templates.js     祝福範本（不用 AI）
   js/design.js        描述 → 設定的關鍵字對應
   js/share.js         LINE／系統分享、IG 圖卡（1080×1350）
   vendor/qrcode.js    QR Code（qrcode-generator, MIT）
+  vendor/three/       Three.js r170（MIT）
+  assets/chars/       沙沙與朋友們的去背圖
 gas/
   Code.gs             路由、建樹、掛吊飾、樹主人、限流
   Llm.gs              LLM 閘道（限速、熔斷、WAF 規範、備援）

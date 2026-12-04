@@ -1,9 +1,9 @@
 // 分享：連結、LINE、系統分享、下載 IG 圖卡（1080×1350）。
-import { renderScene, BACKGROUNDS } from './art.js';
+import { renderScene, renderBackdrop, snowLevel, isDarkBg } from './art.js';
 import { CONFIG } from './config.js';
 import { copyText, toast } from './ui.js';
 
-const FONT = `"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
+const FONT = `"Chiron GoRound TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
 
 export function treeUrl(treeId) {
   const u = new URL('tree.html', location.href);
@@ -35,21 +35,23 @@ export async function downloadCard(o) {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
-  const bg = BACKGROUNDS[o.tree.background] || BACKGROUNDS.night;
-  const dark = o.tree.background !== 'room';
+  const dark = isDarkBg(o.tree.background);
 
-  // 背景
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, bg.stops[0]); g.addColorStop(0.55, bg.stops[1]); g.addColorStop(1, bg.stops[2]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (bg.snow) {
+  // 背景場景（800×1000 跟圖卡 1080×1350 比例相同）
+  const bgImg = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderBackdrop(o.tree.background, { still: true, uid: 'c' })));
+  ctx.drawImage(bgImg, 0, 0, W, H);
+  if (snowLevel(o.tree) !== 'off') {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    ctx.fillStyle = 'rgba(255,255,255,.75)';
-    for (let i = 0; i < 140; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 150; i++) {
       ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, 1.5 + rnd() * 3.5, 0, Math.PI * 2); ctx.fill();
     }
   }
+  // 標題區加一層淡淡的暗角，字比較清楚
+  const v = ctx.createLinearGradient(0, 0, 0, 260);
+  v.addColorStop(0, dark ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.55)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, 260);
 
   const ink = dark ? '#ffffff' : '#4a3640';
   const sub = dark ? 'rgba(255,255,255,.78)' : 'rgba(74,54,64,.75)';
@@ -66,9 +68,9 @@ export async function downloadCard(o) {
                        : `已收到 ${o.tree.count} 份祝福 · 12/25 開箱`, W / 2, 166);
 
   // 樹
-  const treeW = isRecap ? 440 : 600;
+  const treeW = isRecap ? 520 : 600;
   const treeH = treeW * 520 / 400;
-  const svg = await inlineAssets(renderScene(o.tree, o.items, { forExport: true, showNames: false }));
+  const svg = await inlineAssets(renderScene(o.tree, o.items, { still: true, showNames: false }));
   const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
   ctx.drawImage(img, (W - treeW) / 2, 196, treeW, treeH);
 

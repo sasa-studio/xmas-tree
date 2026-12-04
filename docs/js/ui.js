@@ -11,32 +11,69 @@ export function toast(msg, ms = 2600) {
     document.body.appendChild(el);
   }
   el.textContent = msg;
+  el.classList.remove('show'); void el.offsetWidth;
   el.classList.add('show');
+  if (navigator.vibrate && /掛好|已|成功/.test(msg)) navigator.vibrate(12);
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.remove('show'), ms);
 }
 
-/** 開一個彈窗。html 為內容；回傳 {el, close}。 */
-export function modal(html, { wide = false, onClose } = {}) {
+/**
+ * 底部抽屜（手機）／置中卡片（桌機）。可以往下拖曳關閉。回傳 {el, close}。
+ */
+export function modal(html, { wide = false, onClose, label = '' } = {}) {
   const wrap = document.createElement('div');
-  wrap.className = 'modal-wrap';
-  wrap.innerHTML = `<div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true">
-      <button class="modal-x" aria-label="關閉">×</button>${html}</div>`;
+  wrap.className = 'sheet-wrap';
+  wrap.innerHTML = `<div class="sheet${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-label="${label}">
+      <button class="grab" aria-label="往下拖曳關閉"></button>
+      <button class="sheet-x" aria-label="關閉">✕</button>${html}</div>`;
   document.body.appendChild(wrap);
   document.body.classList.add('no-scroll');
-  requestAnimationFrame(() => wrap.classList.add('open'));
+  const sheet = $('.sheet', wrap);
+  const prevFocus = document.activeElement;
+  requestAnimationFrame(() => requestAnimationFrame(() => wrap.classList.add('open')));
+  setTimeout(() => { const f = sheet.querySelector('input, textarea, button:not(.grab):not(.sheet-x)'); f && f.focus({ preventScroll: true }); }, 350);
+
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     wrap.classList.remove('open');
-    document.body.classList.remove('no-scroll');
+    sheet.style.removeProperty('--drag');
     document.removeEventListener('keydown', onKey);
-    setTimeout(() => wrap.remove(), 200);
+    setTimeout(() => {
+      wrap.remove();
+      if (!document.querySelector('.sheet-wrap')) document.body.classList.remove('no-scroll');
+      prevFocus && prevFocus.focus && prevFocus.focus({ preventScroll: true });
+    }, 380);
     onClose && onClose();
   };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
   wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
-  $('.modal-x', wrap).addEventListener('click', close);
-  return { el: $('.modal', wrap), close };
+  $('.sheet-x', sheet).addEventListener('click', close);
+
+  // 拖曳把手或在最上方往下拉 → 關閉
+  let startY = null, dy = 0;
+  const down = e => {
+    if (!(e.target.closest('.grab') || sheet.scrollTop <= 0 && e.target === sheet)) return;
+    startY = e.clientY; dy = 0; sheet.classList.add('dragging'); sheet.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    if (startY == null) return;
+    dy = Math.max(0, e.clientY - startY);
+    sheet.style.setProperty('--drag', dy + 'px');
+  };
+  const up = () => {
+    if (startY == null) return;
+    startY = null; sheet.classList.remove('dragging');
+    if (dy > 110) close(); else sheet.style.setProperty('--drag', '0px');
+  };
+  sheet.addEventListener('pointerdown', down);
+  sheet.addEventListener('pointermove', move);
+  sheet.addEventListener('pointerup', up);
+  sheet.addEventListener('pointercancel', up);
+  return { el: sheet, close };
 }
 
 export async function copyText(text, okMsg = '已複製') {

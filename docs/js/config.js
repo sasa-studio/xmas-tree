@@ -9,17 +9,9 @@ export const CONFIG = {
 
   SITE_NAME: '沙沙的聖誕樹',
 
-  // 正式絨鼠圖到位後，把檔案放進 docs/assets/chinchilla/，再在這裡對應：
-  // 建議 PNG 去背、正方形、至少 256×256。
+  // 想替換某顆吊飾的圖：把檔案放進 docs/assets/，再在這裡對應（PNG/WebP 去背、正方形、至少 256×256）。
+  // 自家角色（沙沙與朋友們）已經內建在 assets/chars/，不用設定。
   ASSET_OVERRIDES: {
-    // cc_santa:  'assets/chinchilla/santa.png',
-    // cc_scarf:  'assets/chinchilla/scarf.png',
-    // cc_antler: 'assets/chinchilla/antler.png',
-    // cc_cocoa:  'assets/chinchilla/cocoa.png',
-    // cc_gift:   'assets/chinchilla/gift.png',
-    // cc_star:   'assets/chinchilla/star.png',
-    // cc_snow:   'assets/chinchilla/earmuff.png',
-    // cc_sleep:  'assets/chinchilla/sleep.png',
-    // cc_head:   'assets/chinchilla/topper.png',
+    // star: 'assets/my-star.png',
   }
 };

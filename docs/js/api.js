@@ -137,7 +137,11 @@ async function mock(action, p) {
     }
     case 'ownerUpdate': {
       needOwner();
-      ['treeStyle', 'topper', 'background', 'name', 'custom'].forEach(k => { if (p[k]) tree[k] = p[k]; });
+      ['treeStyle', 'topper', 'background', 'name'].forEach(k => { if (p[k]) tree[k] = p[k]; });
+      if (p.custom) {
+        tree.custom = { ...(tree.custom || {}) };
+        Object.entries(p.custom).forEach(([k, v]) => { if (v === null) delete tree.custom[k]; else if (v !== undefined) tree.custom[k] = v; });
+      }
       if (typeof p.accepting === 'boolean') tree.accepting = p.accepting;
       save(d); return { updated: true };
     }
@@ -194,8 +198,8 @@ async function mock(action, p) {
       const theme = kw.theme || 'classic';
       return {
         theme, treeStyle: kw.treeStyle || 'snowy', topper: kw.topper || THEMES[theme].toppers[0],
-        background: kw.background || 'night',
-        custom: { treeColor: '#2e7d64', lightColors: (kw.custom && kw.custom.lightColors) || ['#ffd45e', '#ffb3e0'] },
+        background: kw.background || 'aurora',
+        custom: { lightColors: (kw.custom && kw.custom.lightColors) || ['#ffd45e', '#ffb3e0'], snow: (kw.custom && kw.custom.snow) || 'heavy' },
         reply: '（示範）幫你配了一棵有點夢幻的樹！', left: 2 - n, demo: true
       };
     }

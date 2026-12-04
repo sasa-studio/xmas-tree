@@ -1,71 +1,107 @@
 import { CONFIG } from './config.js';
-import { THEMES, LABELS, renderScene, ornamentSvg, bgCss, esc } from './art.js';
+import { THEMES, LABELS, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, setOwnerCode, senderToken } from './api.js';
 import { keywordDesign } from './design.js';
-import { $, toast, busy, copyText, modal, mountTurnstile } from './ui.js';
+import { $, toast, busy, copyText, mountTurnstile } from './ui.js';
 import { treeUrl, lineShareUrl, systemShare } from './share.js';
+import { Stage } from './stage.js';
+import { music, SONG_IDS } from './music.js';
 
 const state = {
   theme: 'chinchilla',
   treeStyle: 'snowy',
-  topper: 'cc_head',
+  topper: 'sasa_hero',
   background: 'night',
-  custom: {}
+  custom: { song: 'jingle' }
 };
 
 const SAMPLE = {
-  classic: ['ball', 'gift', 'candy', 'bell', 'ginger', 'star', 'sock', 'cocoa', 'flake'],
-  chinchilla: ['cc_santa', 'cc_cocoa', 'cc_scarf', 'cc_gift', 'cc_antler', 'cc_star', 'cc_snow', 'cc_sleep', 'cc_santa']
+  classic: ['ball', 'gift', 'candy', 'bell', 'ginger', 'star', 'sock', 'cocoa', 'flake', 'mitten', 'cookie', 'pine'],
+  chinchilla: ['sasa_hi', 'mimi', 'hulu', 'sasa_love', 'gaga', 'shishi', 'sasa_tea', 'guadi', 'shaishai', 'sasa_congrats', 'sasa_ok', 'sasa_sleep']
 };
 
-if (DEMO) $('#demoBar').hidden = false;
+if (DEMO) { $('#demoBar').hidden = false; document.body.classList.add('demo-on'); }
 const getCreateTs = mountTurnstile($('#createTs'), CONFIG.TURNSTILE_SITEKEY);
 const getDesignTs = mountTurnstile($('#designTs'), CONFIG.TURNSTILE_SITEKEY);
 
+const stage = window.__stage = new Stage($('#stage'), { topInset: matchMedia('(max-width: 900px)').matches ? 90 : 190 });
+let firstPaint = true;
+
 // ─────────────────────────── 選項 ───────────────────────────
-
-function renderThemeCards() {
-  $('#themeCards').innerHTML = Object.entries(THEMES).map(([k, t]) => `
-    <label class="theme-card${state.theme === k ? ' on' : ''}">
-      <input type="radio" name="theme" value="${k}" ${state.theme === k ? 'checked' : ''}>
-      <span class="tc-art">${ornamentSvg(k === 'chinchilla' ? 'cc_santa' : 'ball', 52)}</span>
-      <span class="tc-name">${t.label}</span>
-    </label>`).join('');
-}
-
-function chips(el, key, list) {
-  el.innerHTML = list.map(v => `
-    <label class="chip${state[key] === v ? ' on' : ''}">
-      <input type="radio" name="${key}" value="${v}" ${state[key] === v ? 'checked' : ''}>
-      ${key === 'topper' ? `<span class="chip-ico">${ornamentSvg(v, 26)}</span>` : ''}${LABELS[v] || v}
-    </label>`).join('');
-}
 
 function renderOptions() {
   const T = THEMES[state.theme];
   if (!T.toppers.includes(state.topper)) state.topper = T.toppers[0];
-  renderThemeCards();
-  chips($('#treeChips'), 'treeStyle', T.trees);
-  chips($('#topperChips'), 'topper', T.toppers);
-  chips($('#bgChips'), 'background', T.backgrounds);
+  document.body.dataset.theme = state.theme;
+
+  $('#themeCards').innerHTML = Object.entries(THEMES).map(([k, t]) => `
+    <label class="theme-card"><input type="radio" name="theme" value="${k}" ${state.theme === k ? 'checked' : ''}>
+      ${ornamentSvg(k === 'chinchilla' ? 'sasa_hi' : 'ball', 46)}<b>${t.label}</b></label>`).join('');
+
+  $('#treePicker').innerHTML = T.trees.map(v => `
+    <label class="opt tree"><input type="radio" name="treeStyle" value="${v}" ${state.treeStyle === v ? 'checked' : ''}>
+      <span class="thumb">${renderScene({ theme: state.theme, treeStyle: v, topper: 'star', background: 'night' }, [], { still: true })}</span>${LABELS[v]}</label>`).join('');
+
+  $('#bgPicker').innerHTML = T.backgrounds.map(v => `
+    <label class="opt"><input type="radio" name="background" value="${v}" ${state.background === v ? 'checked' : ''}>
+      <span class="thumb">${renderBackdrop(v, { still: true, uid: 't' })}</span>${LABELS[v]}</label>`).join('');
+
+  $('#topPicker').innerHTML = T.toppers.map(v => `
+    <label class="opt icon"><input type="radio" name="topper" value="${v}" ${state.topper === v ? 'checked' : ''}>
+      <span class="thumb">${ornamentSvg(v, 48)}</span>${LABELS[v]}</label>`).join('');
+
+  const snow = snowLevel(state);
+  $('#snowSeg').innerHTML = SNOW_LEVELS.map(v => `
+    <label><input type="radio" name="snow" value="${v}" ${snow === v ? 'checked' : ''}>${LABELS[v]}</label>`).join('');
+
+  $('#song').innerHTML = ['none', ...SONG_IDS].map(v => `<option value="${v}" ${state.custom.song === v ? 'selected' : ''}>${LABELS[v]}</option>`).join('');
   renderPreview();
 }
 
 function renderPreview() {
-  const items = SAMPLE[state.theme].map(o => ({ ornament: o }));
-  const el = $('#preview');
-  el.style.background = bgCss(state.background);
-  el.dataset.bg = state.background;
-  el.innerHTML = renderScene({ ...state }, items);
+  document.body.dataset.dark = isDarkBg(state.background) ? '1' : '0';
+  $('.create-stage').dataset.dark = document.body.dataset.dark;
+  stage.set({ ...state }, SAMPLE[state.theme].map((o, i) => ({ ornament: o, id: 's' + i })), { grow: firstPaint });
+  firstPaint = false;
 }
 
 $('#createForm').addEventListener('change', e => {
   const t = e.target;
-  if (t.name in state) {
-    state[t.name] = t.value;
-    if (t.name !== 'theme') state.custom = {};   // 手動改選項時，清掉 AI 給的自訂顏色
-    renderOptions();
+  if (t.name === 'snow') { state.custom = { ...state.custom, snow: t.value }; renderPreview(); return; }
+  if (t.id === 'song') { state.custom = { ...state.custom, song: t.value }; if (music.playing) playSong(); return; }
+  if (!(t.name in state)) return;
+  state[t.name] = t.value;
+  if (t.name === 'treeStyle') { const { treeColor, lightColors, ...rest } = state.custom; state.custom = rest; }   // 手動換樹時，清掉 AI 給的顏色
+  if (t.name === 'background') { const { snow, ...rest } = state.custom; state.custom = rest; }    // 換背景時，雪量回到該背景的預設
+  if (t.name === 'theme') renderOptions();
+  else {
+    if (t.name === 'background') {
+      const s = snowLevel(state);
+      $('#snowSeg').querySelectorAll('input').forEach(i => { i.checked = i.value === s; });
+    }
+    renderPreview();
   }
+});
+
+// ─────────────────────────── 2D／3D、音樂 ───────────────────────────
+
+async function setMode(m) {
+  const ok = await stage.setMode(m);
+  if (ok === false) { toast('這台裝置不支援 3D，先用 2D 看看'); return; }
+  $('#modeBtn .mode-label').textContent = stage.mode === '3d' ? '2D' : '3D';
+  $('#modeBtn').setAttribute('aria-label', stage.mode === '3d' ? '切換成 2D' : '切換成 3D');
+}
+$('#modeBtn').addEventListener('click', () => setMode(stage.mode === '3d' ? '2d' : '3d'));
+
+function playSong() {
+  const s = state.custom.song;
+  if (!s || s === 'none') { music.stop(); $('#musicBtn').classList.remove('playing', 'on'); return; }
+  music.play(s);
+  $('#musicBtn').classList.add('playing', 'on');
+}
+$('#musicBtn').addEventListener('click', () => {
+  if (music.playing) { music.stop(); $('#musicBtn').classList.remove('playing', 'on'); }
+  else { if (!state.custom.song || state.custom.song === 'none') { state.custom.song = 'jingle'; $('#song').value = 'jingle'; } playSong(); }
 });
 
 // ─────────────────────────── 描述 → 設計 ───────────────────────────
@@ -76,29 +112,32 @@ $('#desc').addEventListener('input', () => {
   kwTimer = setTimeout(() => {
     const kw = keywordDesign($('#desc').value);
     const hits = Object.keys(kw).length;
+    if (kw.custom) { state.custom = { ...state.custom, ...kw.custom }; delete kw.custom; }
     Object.assign(state, kw);
-    $('#kwHint').textContent = hits ? `已套用 ${hits} 個關鍵字` : '輸入時會自動套用關鍵字';
+    $('#kwHint').textContent = hits ? `已依照描述幫你挑了 ${hits} 項` : '打字時會自動幫你挑';
     if (hits) renderOptions();
-  }, 300);
+  }, 350);
 });
 
 $('#aiDesignBtn').addEventListener('click', async () => {
   const desc = $('#desc').value.trim();
   if (desc.length < 2) { toast('先描述一下你想要的樹'); $('#desc').focus(); return; }
   const btn = $('#aiDesignBtn');
-  busy(btn, true, 'AI 設計中…');
+  busy(btn, true, '設計中…');
   try {
     const r = await api('aiDesign', { description: desc, senderToken: senderToken(), turnstile: getDesignTs() });
-    Object.assign(state, { theme: r.theme, treeStyle: r.treeStyle, topper: r.topper, background: r.background, custom: r.custom || {} });
+    Object.assign(state, { theme: r.theme, treeStyle: r.treeStyle, topper: r.topper, background: r.background,
+                           custom: { ...(r.custom || {}), song: state.custom.song } });
     const reply = $('#aiReply');
     reply.hidden = false;
-    reply.textContent = '🎨 ' + r.reply;
+    reply.textContent = r.reply;
     renderOptions();
   } catch (e) {
-    // 退回關鍵字結果
-    Object.assign(state, keywordDesign(desc));
+    const kw = keywordDesign(desc);
+    if (kw.custom) { state.custom = { ...state.custom, ...kw.custom }; delete kw.custom; }
+    Object.assign(state, kw);
     renderOptions();
-    toast(e.message + '（已改用關鍵字幫你挑）', 3600);
+    toast(e.message + '，先用描述裡的關鍵字幫你挑', 3600);
   } finally {
     busy(btn, false);
   }
@@ -130,28 +169,32 @@ function showResult(r, name) {
   const url = treeUrl(r.treeId);
   const manageUrl = url + '#k=' + r.ownerCode;
   const shareText = `🎄 來我的聖誕樹「${name}」掛一顆祝福吧！聖誕節才會打開～`;
-  $('#createForm').closest('.create-grid').hidden = true;
+  $('#createForm').hidden = true;
+  stage.set({ ...state }, [], { grow: true });
+  stage.shake();
   const el = $('#result');
   el.hidden = false;
   el.innerHTML = `
-    <h2>🎉 你的樹種好了！</h2>
-    <div class="result-tree scene" style="background:${bgCss(state.background)}">${renderScene({ ...state }, [])}</div>
+    <div class="result-head">${ornamentSvg(state.theme === 'chinchilla' ? 'sasa_congrats' : 'gift', 64)}<h2>樹種好了</h2></div>
+    <p class="fine">現在把連結傳給朋友，請大家來掛祝福。</p>
 
-    <h3>1. 分享給朋友</h3>
-    <div class="copy-row"><input readonly value="${esc(url)}"><button class="btn sm" data-copy="${esc(url)}">複製</button></div>
-    <div class="share-row">
-      <a class="btn line" target="_blank" rel="noopener" href="${esc(lineShareUrl(url, shareText))}">LINE 分享</a>
-      <button class="btn ghost" id="sysShare">其他分享</button>
-      <button class="btn ghost" id="inviteBtn">✨ AI 幫我寫邀請文</button>
-    </div>
-    <div id="inviteBox"></div>
+    <div class="step"><span class="step-no">1</span><h2>分享給朋友</h2><div class="step-body">
+      <div class="copy-row"><input readonly value="${esc(url)}" aria-label="樹的連結"><button class="btn sm" data-copy="${esc(url)}">複製</button></div>
+      <div class="share-row">
+        <a class="btn line" target="_blank" rel="noopener" href="${esc(lineShareUrl(url, shareText))}">LINE 分享</a>
+        <button class="btn" id="sysShare">其他分享</button>
+        <button class="btn" id="inviteBtn">AI 幫我寫邀請文</button>
+      </div>
+      <div id="inviteBox"></div>
+    </div></div>
 
-    <h3>2. 保存你的管理碼 🔑</h3>
-    <div class="owner-code">${esc(r.ownerCode)}</div>
-    <p class="fine">開箱、暫停收件、換裝飾都要用它。<b>遺失就無法開箱</b>，建議截圖或把下面的管理連結存到記事本（不要分享出去）。</p>
-    <div class="copy-row"><input readonly value="${esc(manageUrl)}"><button class="btn sm" data-copy="${esc(manageUrl)}">複製管理連結</button></div>
+    <div class="step"><span class="step-no">2</span><h2>存好管理碼</h2><div class="step-body">
+      <div class="owner-code">${esc(r.ownerCode)}</div>
+      <p class="fine">開箱、暫停收件、換裝飾都要用它。遺失就沒辦法開箱，建議截圖，或把管理連結存到記事本，不要分享出去。</p>
+      <div class="copy-row"><input readonly value="${esc(manageUrl)}" aria-label="管理連結"><button class="btn sm" data-copy="${esc(manageUrl)}">複製</button></div>
+    </div></div>
 
-    <a class="btn primary big" href="${esc(url)}">前往我的樹 →</a>`;
+    <a class="btn primary big block" href="${esc(url)}">前往我的樹</a>`;
 
   el.addEventListener('click', ev => {
     const c = ev.target.closest('[data-copy]');
@@ -160,7 +203,7 @@ function showResult(r, name) {
   $('#sysShare').addEventListener('click', () => systemShare(url, shareText));
   $('#inviteBtn').addEventListener('click', async ev => {
     const b = ev.currentTarget;
-    busy(b, true, 'AI 撰寫中…');
+    busy(b, true, '撰寫中…');
     try {
       const inv = await api('aiInvite', { treeId: r.treeId, ownerCode: r.ownerCode });
       $('#inviteBox').innerHTML = `<div class="invite-list">${inv.texts.map(t => `
@@ -173,19 +216,8 @@ function showResult(r, name) {
       busy(b, false);
     }
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-$('#howLink').addEventListener('click', e => {
-  e.preventDefault();
-  modal(`<h2>怎麼玩？</h2>
-    <ol class="how">
-      <li><b>種一棵樹</b>：取名字、挑主題和裝飾，或直接描述你想要的樣子。</li>
-      <li><b>分享連結</b>：丟到 LINE 群組或下載圖卡貼到 IG。</li>
-      <li><b>朋友掛吊飾</b>：選一顆吊飾、寫一句話，不用登入，可以匿名。</li>
-      <li><b>12/25 開箱</b>：聖誕節當天，你才看得到大家寫了什麼。</li>
-    </ol>
-    <p class="fine">不友善的留言會先由 AI 標記起來，開箱時由你決定要不要看。</p>`);
-});
-
 renderOptions();
+setMode(Stage.preferredMode() === '3d' && !matchMedia('(max-width: 900px)').matches ? '3d' : '2d');

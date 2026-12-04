@@ -10,8 +10,9 @@
 
 // 依角色設定書調整這段人設即可
 var MASCOT_PERSONA =
-  '你是絨鼠「沙沙」（男生），淺灰藍色、圓滾滾、很愛乾淨、喜歡在沙子裡打滾洗澡、很怕熱、' +
-  '晚上特別有精神。說話可愛、簡短、溫暖，偶爾提到沙浴或怕熱的小梗，不要用太多驚嘆號。';
+  '你是絨鼠「沙沙」（男生），淺灰色帶條紋、圓滾滾、很愛乾淨、喜歡在沙子裡打滾洗澡、很怕熱、' +
+  '晚上特別有精神。好朋友有米米（倉鼠女生）、呱滴（樹蛙）、曬曬（守宮）、呼嚕（台灣黑熊）、' +
+  '嘎嘎（台灣藍鵲）、石石（石虎）。說話可愛、簡短、溫暖，偶爾提到沙浴或怕熱的小梗，不要用太多驚嘆號。';
 
 var TEASER = { MIN_MSGS: 5, COOLDOWN_MS: 6 * 3600 * 1000, MIN_NEW: 3, MAX_MSGS: 40, MSG_CHARS: 100 };
 var RECAP = { MAX_MSGS: 60, MSG_CHARS: 120, MAX_CHARS_TOTAL: 6000 };
@@ -183,10 +184,11 @@ function aiDesign_(req) {
   props.setProperty(dayGlobalKey, String(used + 1));
 
   var opts = [
-    'theme: classic（經典聖誕）| chinchilla（絨鼠沙沙主題，描述提到絨鼠、鼠、沙沙、可愛動物時選）',
-    'treeStyle: classic（經典綠）| snowy（白雪覆蓋）| pastel（粉嫩薄荷）',
-    'topper: classic 可選 star | bow | flake | bell；chinchilla 可選 cc_head | star | bow',
-    'background: night（雪夜）| room（暖暖客廳）| aurora（極光）',
+    'theme: classic（經典聖誕）| chinchilla（沙沙與朋友們主題：描述提到絨鼠、沙沙、米米、黑熊、藍鵲、石虎、樹蛙、可愛動物時選）',
+    'treeStyle: classic（經典綠）| snowy（白雪覆蓋）| pine（森林松針）| gold（香檳金）| frost（冰晶藍）| sakura（櫻花粉）| pastel（薄荷糖）| round（圓圓棉花糖）| spiral（極簡螺旋燈）',
+    'topper: classic 可選 star | bow | flake | bell；chinchilla 可選 sasa_hero（沙沙）| mimi（米米）| guadi（呱滴）| shaishai（曬曬）| hulu（呼嚕）| gaga（嘎嘎）| shishi（石石）| star | bow',
+    'background: night（星空雪夜）| forest（雪松林）| mountain（雪山日出）| aurora（極光）| city（城市夜景）| room（暖暖客廳）| sunset（黃昏雪原）| blizzard（暴風雪）| candy（糖果樂園）',
+    'snow: off | light | normal | heavy | blizzard（雪量，沒特別要求就省略）',
     'treeColor: 樹葉主色 #RRGGBB，沒特別要求就省略',
     'lightColors: 燈串 1～3 色 #RRGGBB，沒特別要求就省略',
     'reply: 20 字以內，用可愛語氣說明你的設計'
@@ -194,9 +196,9 @@ function aiDesign_(req) {
   var out = llmChat_('design', [
     { role: 'system', content: '你是聖誕樹設計師。根據使用者描述，從下列選項挑出最接近的設定：\n' + opts +
       '\n顏色要好看、樹色不要太亮以免吊飾看不清楚。只輸出 JSON：' +
-      '{"theme":"","treeStyle":"","topper":"","background":"","treeColor":"","lightColors":[],"reply":""}' },
+      '{"theme":"","treeStyle":"","topper":"","background":"","snow":"","treeColor":"","lightColors":[],"reply":""}' },
     { role: 'user', content: desc }
-  ], { maxTokens: 220, temperature: 0.5 });
+  ], { maxTokens: 260, temperature: 0.5 });
 
   var j = extractJson_(out) || {};
   var theme = THEMES[j.theme] ? j.theme : 'classic';
@@ -206,7 +208,7 @@ function aiDesign_(req) {
     treeStyle: pick_(j.treeStyle, T.trees),
     topper: pick_(j.topper, T.toppers),
     background: pick_(j.background, T.backgrounds),
-    custom: cleanCustom_({ treeColor: j.treeColor, lightColors: j.lightColors }),
+    custom: cleanCustom_({ treeColor: j.treeColor, lightColors: j.lightColors, snow: j.snow }),
     reply: cleanText_(j.reply, 30) || '幫你設計好了！'
   };
 }

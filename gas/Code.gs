@@ -24,18 +24,25 @@ var CFG = {
   DEFAULT_TZ: 'Asia/Taipei'
 };
 
+var TREE_KEYS = ['classic', 'snowy', 'pine', 'gold', 'frost', 'sakura', 'pastel', 'round', 'spiral'];
+var BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
+var SNOW_LEVELS = ['off', 'light', 'normal', 'heavy', 'blizzard'];
+var SONGS = ['none', 'jingle', 'wish', 'silent', 'deck', 'joy'];
+
 var THEMES = {
   classic: {
     ornaments: ['ball', 'bell', 'star', 'gift', 'candy', 'ginger', 'sock', 'flake', 'cocoa', 'mitten', 'cookie', 'pine'],
     toppers: ['star', 'bow', 'flake', 'bell'],
-    trees: ['classic', 'snowy', 'pastel'],
-    backgrounds: ['night', 'room', 'aurora']
+    trees: TREE_KEYS,
+    backgrounds: BG_KEYS
   },
   chinchilla: {
-    ornaments: ['cc_santa', 'cc_scarf', 'cc_antler', 'cc_cocoa', 'cc_gift', 'cc_star', 'cc_snow', 'cc_sleep'],
-    toppers: ['cc_head', 'star', 'bow'],
-    trees: ['classic', 'snowy', 'pastel'],
-    backgrounds: ['night', 'room', 'aurora']
+    ornaments: ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
+                'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
+                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
+    toppers: ['sasa_hero', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
+    trees: TREE_KEYS,
+    backgrounds: BG_KEYS
   }
 };
 
@@ -219,7 +226,7 @@ function publicTree_(t, count) {
   };
 }
 
-/** 自訂顏色只接受 #RRGGBB，燈串最多 3 色。 */
+/** 自訂外觀：顏色只接受 #RRGGBB（燈串最多 3 色），雪量與音樂只接受固定選項。 */
 function cleanCustom_(c) {
   c = c || {};
   var hex = function (v) { return /^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v).toLowerCase() : null; };
@@ -229,6 +236,8 @@ function cleanCustom_(c) {
     var l = c.lightColors.map(hex).filter(Boolean).slice(0, 3);
     if (l.length) out.lightColors = l;
   }
+  if (SNOW_LEVELS.indexOf(c.snow) >= 0) out.snow = c.snow;
+  if (SONGS.indexOf(c.song) >= 0) out.song = c.song;
   return out;
 }
 
@@ -360,7 +369,15 @@ function ownerUpdate_(req) {
     var n = cleanText_(req.name, CFG.MAX_NAME);
     if (n) patch.name = n;
   }
-  if (req.custom) patch.custom_json = JSON.stringify(cleanCustom_(req.custom));
+  if (req.custom) {
+    var merged = parseJson_(tree.custom_json) || {};
+    var inc = req.custom;
+    ['treeColor', 'lightColors', 'snow', 'song'].forEach(function (k) {
+      if (inc[k] === null) delete merged[k];
+      else if (inc[k] !== undefined) merged[k] = inc[k];
+    });
+    patch.custom_json = JSON.stringify(cleanCustom_(merged));
+  }
   updateRow_('trees', tree._row, patch);
   return { updated: Object.keys(patch) };
 }
