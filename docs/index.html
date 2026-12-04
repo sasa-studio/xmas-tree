@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>沙沙的聖誕樹｜種一棵樹，收集朋友的祝福</title>
+  <meta name="description" content="免費建立一棵線上聖誕樹，分享給朋友掛上祝福，聖誕節當天一起開箱。">
+  <meta property="og:title" content="沙沙的聖誕樹">
+  <meta property="og:description" content="種一棵樹，收集朋友的祝福，12/25 一起開箱。">
+  <meta name="theme-color" content="#1f3363">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-create">
+  <div class="snow" aria-hidden="true"></div>
+  <div id="demoBar" class="demo-bar" hidden>示範模式：資料只存在你的瀏覽器裡，接上後端後才會真的分享出去。</div>
+
+  <main class="create-wrap">
+    <section class="hero">
+      <p class="eyebrow">🎄 12/25 一起開箱</p>
+      <h1>種一棵聖誕樹，<br>收集大家的祝福</h1>
+      <p class="lead">朋友掛上的每一顆吊飾都藏著一句話，<b>封存到聖誕節</b>才打開。不用下載 App、不用註冊。</p>
+    </section>
+
+    <section class="create-grid">
+      <div class="preview-card">
+        <div id="preview" class="scene" aria-label="聖誕樹預覽"></div>
+      </div>
+
+      <form id="createForm" class="panel" autocomplete="off">
+        <label class="field">
+          <span>樹的名字</span>
+          <input id="name" maxlength="20" placeholder="例如：小安的聖誕樹" required>
+        </label>
+
+        <div class="field design-box">
+          <span>✨ 描述你想要的樹 <small>（選填）</small></span>
+          <textarea id="desc" rows="2" maxlength="120" placeholder="例如：粉嫩夢幻、有下雪、金色的燈，想要絨鼠主題"></textarea>
+          <div class="row">
+            <small id="kwHint" class="hint">輸入時會自動套用關鍵字</small>
+            <button type="button" id="aiDesignBtn" class="btn ghost sm">讓 AI 設計</button>
+          </div>
+          <div id="designTs" class="ts"></div>
+          <p id="aiReply" class="ai-reply" hidden></p>
+        </div>
+
+        <fieldset class="field">
+          <legend>主題</legend>
+          <div class="theme-cards" id="themeCards"></div>
+        </fieldset>
+        <fieldset class="field"><legend>樹的樣式</legend><div class="chips" id="treeChips"></div></fieldset>
+        <fieldset class="field"><legend>樹頂</legend><div class="chips" id="topperChips"></div></fieldset>
+        <fieldset class="field"><legend>背景</legend><div class="chips" id="bgChips"></div></fieldset>
+
+        <div id="createTs" class="ts"></div>
+        <button class="btn primary big" id="createBtn" type="submit">種下我的聖誕樹 🌱</button>
+        <p class="fine">建立後會給你一組<b>管理碼</b>，請好好保存，換手機時要用它才能開箱。</p>
+      </form>
+    </section>
+
+    <section id="result" class="panel result" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <a href="#" id="howLink">怎麼玩？</a> · 祝福預設只有樹的主人看得到 · AI 只用於審核不友善留言與趣味功能
+  </footer>
+
+  <script src="vendor/qrcode.js" defer></script>
+  <script type="module" src="js/create.js"></script>
+</body>
+</html>

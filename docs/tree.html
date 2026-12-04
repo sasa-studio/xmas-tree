@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>聖誕樹｜沙沙的聖誕樹</title>
+  <meta name="description" content="來這棵聖誕樹掛一顆祝福吧！聖誕節當天才會打開。">
+  <meta property="og:title" content="來我的聖誕樹掛一顆祝福吧 🎄">
+  <meta property="og:description" content="寫一句話給我，封存到聖誕節才打開。">
+  <meta name="theme-color" content="#1f3363">
+  <meta name="referrer" content="no-referrer">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-tree">
+  <div class="snow" aria-hidden="true"></div>
+  <div id="demoBar" class="demo-bar" hidden>
+    示範模式：資料只存在你的瀏覽器裡。
+    <label><input type="checkbox" id="demoUnlock"> 假裝已經到聖誕節</label>
+  </div>
+
+  <main class="tree-wrap">
+    <header class="tree-head">
+      <a class="home" href="index.html" aria-label="回首頁">🎄</a>
+      <div>
+        <h1 id="treeName">載入中…</h1>
+        <p id="treeMeta" class="meta"></p>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div id="scene" class="scene big" aria-live="polite"></div>
+      <div class="pager" id="pager" hidden>
+        <button class="pg" id="prevPg" aria-label="上一頁">‹</button>
+        <span id="pgInfo"></span>
+        <button class="pg" id="nextPg" aria-label="下一頁">›</button>
+      </div>
+    </section>
+
+    <nav class="actions" id="actions">
+      <button class="btn primary big" id="addBtn">🎁 掛上祝福</button>
+      <button class="btn ghost" id="shareBtn">分享</button>
+      <button class="btn ghost" id="mineBtn" hidden>我掛的</button>
+    </nav>
+
+    <section id="ownerPanel" class="panel owner" hidden></section>
+  </main>
+
+  <footer class="foot">
+    <a href="index.html">我也要種一棵樹</a> · 祝福預設只有樹的主人看得到
+  </footer>
+
+  <script src="vendor/qrcode.js" defer></script>
+  <script type="module" src="js/tree.js"></script>
+</body>
+</html>
