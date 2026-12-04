@@ -70,11 +70,13 @@ export class Tree3D {
     let down = null;
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-    el.addEventListener('pointerup', e => {
-      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+    // 用 click 而不是 pointerup：手機在 pointerup 之後還會補一個 click，
+    // 如果在 pointerup 就打開抽屜，那個 click 會落在抽屜背景上把它關掉
+    el.addEventListener('click', e => {
+      if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down = null; return; }
+      down = null;
       const hit = this.pick(e);
       if (hit && this.onPick) this.onPick(hit.userData.id);
-      down = null;
     });
     el.addEventListener('pointermove', e => {
       if (e.pointerType !== 'mouse') return;

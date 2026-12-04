@@ -50,7 +50,15 @@ export function modal(html, { wide = false, onClose, label = '' } = {}) {
   };
   const onKey = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', onKey);
-  wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
+  // 點背景關閉：按下和放開都要在背景上，而且要等抽屜打開後才算。
+  // 手機點 3D 吊飾時，放開手指後瀏覽器會再補一個 click，會剛好落在剛打開的背景上，不能把它當成關閉。
+  const openedAt = performance.now();
+  let downOnWrap = false;
+  wrap.addEventListener('pointerdown', e => { downOnWrap = e.target === wrap; });
+  wrap.addEventListener('click', e => {
+    if (e.target === wrap && downOnWrap && performance.now() - openedAt > 450) close();
+    downOnWrap = false;
+  });
   $('.sheet-x', sheet).addEventListener('click', close);
 
   // 拖曳把手或在最上方往下拉 → 關閉
