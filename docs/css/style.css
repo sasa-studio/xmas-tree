@@ -86,7 +86,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
   75%  { transform: rotate(-1deg) translateY(2px); }
   100% { transform: rotate(-6deg) translateY(0); }
 }
+.orn.sticker .orn-body { animation-name: bob; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-3px) rotate(1.5deg); } }
 .orn.clickable { cursor: pointer; outline: none; }
+.orn.sticker.clickable:hover .orn-body { transform: scale(1.12); animation-play-state: paused; transition: transform .35s var(--spring); }
+.tabs { margin-bottom: 10px; }
 .orn.clickable:hover .orn-body, .orn.clickable:focus-visible .orn-body {
   filter: drop-shadow(0 0 7px rgba(255, 236, 170, .95)) brightness(1.08);
 }

@@ -10,10 +10,14 @@ const CC_INK = '#5b3a4a';
 const TREE_KEYS = ['classic', 'snowy', 'pine', 'gold', 'frost', 'sakura', 'pastel', 'round', 'spiral'];
 const BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
 
+// 小配件：兩個主題都能用
+export const ACCESSORIES = ['gift', 'letter', 'sock', 'candy', 'ball', 'bell', 'star', 'heart', 'wreath', 'snowman',
+  'ginger', 'cocoa', 'mitten', 'cookie', 'flake', 'pine'];
+
 export const THEMES = {
   classic: {
     label: '經典聖誕',
-    ornaments: ['ball', 'bell', 'star', 'gift', 'candy', 'ginger', 'sock', 'flake', 'cocoa', 'mitten', 'cookie', 'pine'],
+    ornaments: ACCESSORIES,
     toppers: ['star', 'bow', 'flake', 'bell'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
@@ -22,7 +26,7 @@ export const THEMES = {
     label: '沙沙與朋友們',
     ornaments: ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
                 'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
-                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
+                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', ...ACCESSORIES],
     toppers: ['sasa_hero', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
@@ -30,7 +34,7 @@ export const THEMES = {
 };
 
 // 自家角色（沙沙與朋友們）的圖檔，來自 LINE 貼圖與角色總表
-const CHAR_ASSETS = {};
+export const CHAR_ASSETS = {};
 ['hi', 'great', 'wow', 'love', 'cry', 'angry', 'think', 'ok', 'sleep', 'hungry', 'huh', 'congrats', 'work', 'game', 'tea', 'bye', 'hero']
   .forEach(p => { CHAR_ASSETS['sasa_' + p] = 'assets/chars/sasa_' + p + '.webp'; });
 ['mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'].forEach(k => { CHAR_ASSETS[k] = 'assets/chars/' + k + '.webp'; });
@@ -43,15 +47,20 @@ export function assetUrl(key) {
 export const SNOW_LEVELS = ['off', 'light', 'normal', 'heavy', 'blizzard'];
 export const SONGS = ['none', 'jingle', 'wish', 'silent', 'deck', 'joy'];
 
-export const LABELS = {
+/** 吊飾與樹頂的名稱（跟選項名稱分開，避免 candy、pine 這類同名的 key 互相覆蓋）。 */
+export const ORN_LABELS = {
   ball: '紅色彩球', bell: '金色鈴鐺', star: '小星星', gift: '禮物盒', candy: '拐杖糖', ginger: '薑餅人',
-  sock: '聖誕襪', flake: '雪花', cocoa: '熱可可', mitten: '毛線手套', cookie: '巧克力餅乾', pine: '松果',
+  sock: '聖誕襪', flake: '雪花', letter: '小信封', wreath: '花圈', snowman: '雪人', heart: '愛心球', cocoa: '熱可可', mitten: '毛線手套', cookie: '巧克力餅乾', pine: '松果',
   sasa_hi: '哈囉沙沙', sasa_great: '太棒了沙沙', sasa_wow: '天啊沙沙', sasa_love: '喜歡沙沙', sasa_cry: '嗚嗚沙沙',
   sasa_angry: '生氣沙沙', sasa_think: '想想沙沙', sasa_ok: '好的沙沙', sasa_sleep: '想睡沙沙', sasa_hungry: '餓了沙沙',
   sasa_huh: '蛤？沙沙', sasa_congrats: '恭喜沙沙', sasa_work: '工作沙沙', sasa_game: '打電動沙沙', sasa_tea: '喝茶沙沙',
   sasa_bye: '掰掰沙沙', sasa_hero: '沙沙',
   mimi: '米米', guadi: '呱滴', shaishai: '曬曬', hulu: '呼嚕', gaga: '嘎嘎', shishi: '石石',
   bow: '蝴蝶結',
+};
+export const ornLabel = k => ORN_LABELS[k] || k;
+
+export const LABELS = {
   classic: '經典綠', snowy: '白雪覆蓋', pine: '森林松針', gold: '香檳金', frost: '冰晶藍', sakura: '櫻花粉',
   pastel: '薄荷糖', round: '棉花糖', spiral: '螺旋燈',
   night: '星空雪夜', forest: '雪松林', mountain: '雪山日出', aurora: '極光', city: '城市夜景',
@@ -98,10 +107,12 @@ export const SLOTS = (() => {
   ];
   const out = [];
   rows.forEach(([y, xs], r) => xs.forEach((dx, i) => {
-    const jx = ((r * 7 + i * 13) % 9) - 4, jy = ((r * 11 + i * 5) % 7) - 3;
+    const jx = ((r * 7 + i * 13) % 5) - 2, jy = ((r * 11 + i * 5) % 5) - 2;
     out.push({ x: 200 + dx + jx, y: y + jy });
   }));
-  return out;
+  // 掛的順序：從樹的中段往外擴散，前幾顆就會平均分佈在樹身上，不會全擠在樹頂
+  const d = p => Math.hypot((p.x - 200) * 1.1, (p.y - 318) * .9);
+  return out.sort((a, b) => d(a) - d(b));
 })();
 export const PER_PAGE = SLOTS.length;
 
@@ -319,18 +330,30 @@ export function renderScene(tree, items = [], opt = {}) {
   items.slice(0, PER_PAGE).forEach((it, i) => {
     const s = SLOTS[i];
     const size = 46;
+    const sticker = !!CHAR_ASSETS[it.ornament] && !(CONFIG.ASSET_OVERRIDES || {})[it.ornament];
     const dur = (3.2 + ((i * 37) % 17) / 10).toFixed(2);
-    svg += `<g class="orn${opt.interactive ? ' clickable' : ''}" data-idx="${i}" data-id="${esc(it.id || '')}" ${opt.interactive ? 'tabindex="0" role="button"' : ''} aria-label="${esc((it.nickname || '匿名') + '的' + (LABELS[it.ornament] || '吊飾'))}" style="--d:${(-(i * 0.73) % 3).toFixed(2)}s;--dur:${dur}s;--i:${i}">`;
-    svg += `<g class="orn-body" style="transform-origin:${s.x}px ${s.y - size / 2 - 8}px">`;
-    svg += `<line x1="${s.x}" y1="${s.y - size / 2 - 8}" x2="${s.x}" y2="${s.y - size / 2 + 4}" stroke="#f3e3b5" stroke-width="1.5"/>`;
-    svg += placeOrnament(it.ornament, s.x - size / 2, s.y - size / 2, size, opt);
-    if (opt.showNames && it.nickname) {
-      svg += `<text x="${s.x}" y="${s.y + size / 2 + 11}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke" font-family="'Chiron GoRound TC','Noto Sans TC',sans-serif">${esc(truncate(it.nickname, 6))}</text>`;
+    svg += `<g class="orn${sticker ? ' sticker' : ''}${opt.interactive ? ' clickable' : ''}" data-idx="${i}" data-id="${esc(it.id || '')}" ${opt.interactive ? 'tabindex="0" role="button"' : ''} aria-label="${esc((it.nickname || '匿名') + '的' + (ORN_LABELS[it.ornament] || '吊飾'))}" style="--d:${(-(i * 0.73) % 3).toFixed(2)}s;--dur:${dur}s;--i:${i}">`;
+    if (sticker) {
+      // 貼紙：直接貼在樹上、置中，輕輕上下浮動
+      const k = 1.3, w = size * k;
+      svg += `<g class="orn-body" style="transform-origin:${s.x}px ${s.y}px">`;
+      svg += `<ellipse cx="${s.x}" cy="${s.y + w * .44}" rx="${w * .3}" ry="${w * .07}" fill="#000" opacity=".16"/>`;
+      svg += `<image href="${CHAR_ASSETS[it.ornament]}" x="${(s.x - w / 2).toFixed(1)}" y="${(s.y - w / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${w.toFixed(1)}" preserveAspectRatio="xMidYMid meet"/>`;
+      if (opt.showNames && it.nickname) svg += nameTag(s.x, s.y + w / 2 + 8, it.nickname);
+    } else {
+      svg += `<g class="orn-body" style="transform-origin:${s.x}px ${s.y - size / 2 - 8}px">`;
+      svg += `<line x1="${s.x}" y1="${s.y - size / 2 - 8}" x2="${s.x}" y2="${s.y - size / 2 + 4}" stroke="#f3e3b5" stroke-width="1.5"/>`;
+      svg += placeOrnament(it.ornament, s.x - size / 2, s.y - size / 2, size, opt);
+      if (opt.showNames && it.nickname) svg += nameTag(s.x, s.y + size / 2 + 11, it.nickname);
     }
     svg += `</g></g>`;
   });
   svg += `<g class="topper"><g class="topper-body" style="transform-origin:200px 80px">${placeOrnament(tree.topper, 200 - 38, 4, 76, opt, true)}</g></g>`;
   return svg + `</svg>`;
+}
+
+function nameTag(x, y, name) {
+  return `<text x="${x}" y="${y.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" stroke="rgba(0,0,0,.45)" stroke-width="3" paint-order="stroke" font-family="'Chiron GoRound TC','Noto Sans TC',sans-serif">${esc(truncate(name, 6))}</text>`;
 }
 
 function presents(tree) {
@@ -427,8 +450,8 @@ function placeOrnament(key, x, y, size, opt = {}, isTopper = false) {
 /** 單獨一顆吊飾的 SVG（選吊飾、開箱、3D 貼圖用）。 */
 export function ornamentSvg(key, size = 64) {
   const url = assetUrl(key);
-  if (url) return `<img src="${url}" width="${size}" height="${size}" alt="${LABELS[key] || ''}" class="orn-img" draggable="false">`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-6 -12 112 112" overflow="visible" role="img" aria-label="${LABELS[key] || key}">${ornamentInner(key)}</svg>`;
+  if (url) return `<img src="${url}" width="${size}" height="${size}" alt="${ORN_LABELS[key] || ''}" class="orn-img" draggable="false">`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-6 -12 112 112" overflow="visible" role="img" aria-label="${ORN_LABELS[key] || key}">${ornamentInner(key)}</svg>`;
 }
 
 // ─────────────────────────────── 經典吊飾 ───────────────────────────────
@@ -493,6 +516,31 @@ function ornamentInner(key) {
       <path d="M50 12 C76 24 80 60 50 92 C20 60 24 24 50 12 Z" fill="#9b6a43" ${s}/>
       ${[30, 44, 58, 72].map((y, i) => `<path d="M${30 + i * 2} ${y} Q50 ${y + 10} ${70 - i * 2} ${y}" fill="none" stroke="#6e4528" stroke-width="3"/>`).join('')}
       <path d="M44 14 Q50 4 58 10" fill="none" stroke="#3f8f5a" stroke-width="5" stroke-linecap="round"/>`;
+    case 'letter': return `
+      <rect x="12" y="26" width="76" height="54" rx="6" fill="#fff6e6" ${s}/>
+      <path d="M14 30 L50 58 L86 30" fill="none" ${s}/>
+      <path d="M14 78 L40 54 M86 78 L60 54" fill="none" stroke="${INK}" stroke-width="2.4" opacity=".5"/>
+      <path d="M50 64 c-8 -8 -16 -2 -10 6 l10 9 l10 -9 c6 -8 -2 -14 -10 -6 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
+      <rect x="66" y="32" width="14" height="12" rx="2" fill="#7cc4ff" opacity=".8"/>`;
+    case 'wreath': return `
+      <circle cx="50" cy="52" r="32" fill="none" stroke="${INK}" stroke-width="22"/>
+      <circle cx="50" cy="52" r="32" fill="none" stroke="#3f8f5a" stroke-width="16"/>
+      ${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="50" cy="20" rx="7" ry="4" fill="#5fb07a" transform="rotate(${a + 20} 50 52)"/>`).join('')}
+      ${[30, 150, 260].map(a => `<circle cx="${50 + 32 * Math.cos(a * Math.PI / 180)}" cy="${52 + 32 * Math.sin(a * Math.PI / 180)}" r="4.5" fill="#e04e5a"/>`).join('')}
+      <path d="M50 82 C40 72 30 80 36 88 Z M50 82 C60 72 70 80 64 88 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
+      <circle cx="50" cy="82" r="4.5" fill="#f06a76" ${s} stroke-width="2"/>`;
+    case 'snowman': return `
+      <circle cx="50" cy="70" r="24" fill="#fff" ${s}/>
+      <circle cx="50" cy="36" r="17" fill="#fff" ${s}/>
+      <rect x="36" y="10" width="28" height="12" rx="2" fill="#3a2734" ${s}/><rect x="30" y="20" width="40" height="5" rx="2" fill="#3a2734" ${s}/>
+      <circle cx="44" cy="34" r="2.4" fill="${INK}"/><circle cx="56" cy="34" r="2.4" fill="${INK}"/>
+      <path d="M50 39 L62 42 L50 43 Z" fill="#ff9a3c"/>
+      <path d="M34 50 Q50 58 66 50 L66 56 Q50 64 34 56 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
+      <circle cx="50" cy="66" r="2.6" fill="${INK}"/><circle cx="50" cy="76" r="2.6" fill="${INK}"/>`;
+    case 'heart': return `
+      <rect x="43" y="8" width="14" height="10" rx="2" fill="#e9c46a" ${s}/>
+      <path d="M50 92 C20 70 10 50 18 34 C26 20 44 22 50 34 C56 22 74 20 82 34 C90 50 80 70 50 92 Z" fill="#ff7aa2" ${s}/>
+      <ellipse cx="34" cy="40" rx="6" ry="9" fill="#fff" opacity=".45" transform="rotate(25 34 40)"/>`;
     case 'bow': return `
       <path d="M50 46 C30 20 8 30 14 50 C18 64 40 56 50 46 Z" fill="#e04e5a" ${s}/>
       <path d="M50 46 C70 20 92 30 86 50 C82 64 60 56 50 46 Z" fill="#e04e5a" ${s}/>

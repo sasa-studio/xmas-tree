@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { THEMES, LABELS, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
+import { THEMES, LABELS, ornLabel, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, setOwnerCode, senderToken } from './api.js';
 import { keywordDesign } from './design.js';
 import { $, toast, busy, copyText, mountTurnstile } from './ui.js';
@@ -48,7 +48,7 @@ function renderOptions() {
 
   $('#topPicker').innerHTML = T.toppers.map(v => `
     <label class="opt icon"><input type="radio" name="topper" value="${v}" ${state.topper === v ? 'checked' : ''}>
-      <span class="thumb">${ornamentSvg(v, 48)}</span>${LABELS[v]}</label>`).join('');
+      <span class="thumb">${ornamentSvg(v, 48)}</span>${ornLabel(v)}</label>`).join('');
 
   const snow = snowLevel(state);
   $('#snowSeg').innerHTML = SNOW_LEVELS.map(v => `

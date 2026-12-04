@@ -29,9 +29,12 @@ var BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset'
 var SNOW_LEVELS = ['off', 'light', 'normal', 'heavy', 'blizzard'];
 var SONGS = ['none', 'jingle', 'wish', 'silent', 'deck', 'joy'];
 
+var ACCESSORIES = ['gift', 'letter', 'sock', 'candy', 'ball', 'bell', 'star', 'heart', 'wreath', 'snowman',
+  'ginger', 'cocoa', 'mitten', 'cookie', 'flake', 'pine'];
+
 var THEMES = {
   classic: {
-    ornaments: ['ball', 'bell', 'star', 'gift', 'candy', 'ginger', 'sock', 'flake', 'cocoa', 'mitten', 'cookie', 'pine'],
+    ornaments: ACCESSORIES,
     toppers: ['star', 'bow', 'flake', 'bell'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
@@ -39,7 +42,7 @@ var THEMES = {
   chinchilla: {
     ornaments: ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
                 'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
-                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
+                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'].concat(ACCESSORIES),
     toppers: ['sasa_hero', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS

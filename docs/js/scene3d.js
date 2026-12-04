@@ -342,7 +342,7 @@ export class Tree3D {
         if (d < 1) y += (1 - easeOutBounce(d)) * 4; else u.dropAt = 0;
       }
       s.position.y = y;
-      s.material.rotation = Math.sin(t * 1.3 + u.phase) * .12;
+      s.material.rotation = Math.sin(t * 1.3 + u.phase) * .04;
       const sc = (u.topper ? 1.5 : 1.1) * (u.topper ? 1 : easeOutBack(appear));
       s.scale.setScalar(Math.max(.0001, sc));
     });

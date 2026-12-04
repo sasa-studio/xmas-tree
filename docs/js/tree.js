@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { THEMES, LABELS, PER_PAGE, SNOW_LEVELS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
+import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
 import { RELATIONS, TONES, randomTemplate } from './templates.js';
 import { $, $$, toast, modal, copyText, countdownText, fmtDate, busy, mountTurnstile } from './ui.js';
@@ -164,7 +164,7 @@ function showOrnament(id) {
   const m = modal(`
     <div class="orn-view">
       <div class="orn-big">${ornamentSvg(o.ornament, 132)}</div>
-      <p class="from">來自 <b>${who}</b>　${esc(LABELS[o.ornament] || '')}</p>
+      <p class="from">來自 <b>${who}</b>　${esc(ornLabel(o.ornament))}</p>
       ${body}
     </div>`, { label: '吊飾' });
   bindMessageActions(m);
@@ -232,14 +232,18 @@ function reportFlow(id, parent) {
 
 $('#addBtn').addEventListener('click', () => {
   const T = THEMES[S.tree.theme] || THEMES.classic;
-  let chosen = T.ornaments[0];
+  const chars = T.ornaments.filter(k => CHAR_ASSETS[k]);
+  const acc = T.ornaments.filter(k => !CHAR_ASSETS[k]);
+  const groups = chars.length ? [{ label: '沙沙與朋友', keys: chars }, { label: '小配件', keys: acc }] : [{ label: '小配件', keys: acc }];
+  let chosen = groups[0].keys[0];
   let rel = 'friend', tone = 'warm';
   const m = modal(`
     <h2>掛一顆祝福給「${esc(S.tree.name)}」</h2>
     <h3>選一顆吊飾</h3>
-    <div class="orn-grid">${T.ornaments.map((k, i) => `
-      <button type="button" class="orn-pick${i ? '' : ' on'}" data-k="${k}" aria-pressed="${i ? 'false' : 'true'}">${ornamentSvg(k, 58)}<span>${LABELS[k]}</span></button>`).join('')}
-    </div>
+    ${groups.length > 1 ? `<div class="seg tabs" role="tablist">${groups.map((g, i) => `<label><input type="radio" name="og" value="${i}" ${i ? '' : 'checked'}>${g.label}</label>`).join('')}</div>` : ''}
+    ${groups.map((g, gi) => `<div class="orn-grid" data-g="${gi}" ${gi ? 'hidden' : ''}>${g.keys.map((k, i) => `
+      <button type="button" class="orn-pick${gi === 0 && i === 0 ? ' on' : ''}" data-k="${k}" aria-pressed="${gi === 0 && i === 0}">${ornamentSvg(k, 58)}<span>${ornLabel(k)}</span></button>`).join('')}
+    </div>`).join('')}
     <h3>寫下祝福</h3>
     <div class="tpl-bar">
       <select id="tplRel" aria-label="你們的關係">${Object.entries(RELATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -255,6 +259,10 @@ $('#addBtn').addEventListener('click', () => {
     <p class="fine">送出後不能修改。不友善的內容會被 AI 標記，樹的主人可以選擇不看。</p>`, { wide: true, label: '掛上祝福' });
 
   const getTs = mountTurnstile($('#addTs', m.el), CONFIG.TURNSTILE_SITEKEY);
+  m.el.addEventListener('change', e => {
+    if (e.target.name !== 'og') return;
+    $$('.orn-grid', m.el).forEach(g => { g.hidden = g.dataset.g !== e.target.value; });
+  });
   const ta = $('#msg', m.el);
   ta.addEventListener('input', () => { $('#cnt', m.el).textContent = Array.from(ta.value).length; });
   $$('.orn-pick', m.el).forEach(b => b.addEventListener('click', () => {
@@ -431,7 +439,7 @@ function lookEditor() {
   const m = modal(`<h2>換裝飾</h2><p class="fine">已經收到的吊飾都會保留，改完馬上會在背景看到。</p>
     <h3>樹</h3><div class="picker">${T.trees.map(v => `<label class="opt tree"><input type="radio" name="treeStyle" value="${v}" ${cur.treeStyle === v ? 'checked' : ''}><span class="thumb">${renderScene({ theme: S.tree.theme, treeStyle: v, topper: 'star', background: 'night' }, [], { still: true })}</span>${LABELS[v]}</label>`).join('')}</div>
     <h3>背景</h3><div class="picker">${T.backgrounds.map(v => `<label class="opt"><input type="radio" name="background" value="${v}" ${cur.background === v ? 'checked' : ''}><span class="thumb">${renderBackdrop(v, { still: true, uid: 'e' })}</span>${LABELS[v]}</label>`).join('')}</div>
-    <h3>樹頂</h3><div class="picker">${T.toppers.map(v => `<label class="opt icon"><input type="radio" name="topper" value="${v}" ${cur.topper === v ? 'checked' : ''}><span class="thumb">${ornamentSvg(v, 48)}</span>${LABELS[v]}</label>`).join('')}</div>
+    <h3>樹頂</h3><div class="picker">${T.toppers.map(v => `<label class="opt icon"><input type="radio" name="topper" value="${v}" ${cur.topper === v ? 'checked' : ''}><span class="thumb">${ornamentSvg(v, 48)}</span>${ornLabel(v)}</label>`).join('')}</div>
     <h3>雪</h3><div class="seg">${SNOW_LEVELS.map(v => `<label><input type="radio" name="snow" value="${v}" ${cur.snow === v ? 'checked' : ''}>${LABELS[v]}</label>`).join('')}</div>
     <h3>音樂</h3><select id="songSel">${['none', ...SONG_IDS].map(v => `<option value="${v}" ${cur.song === v ? 'selected' : ''}>${LABELS[v]}</option>`).join('')}</select>
     <p></p><button class="btn primary big block" id="saveLook">儲存</button>`, { wide: true, label: '換裝飾',
