@@ -253,7 +253,7 @@ export class Tree3D {
       const r = this.radiusAt(y) + .32;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(it.ornament), transparent: true, depthWrite: false }));
       sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
-      sp.scale.setScalar(.95);
+      sp.scale.setScalar(1.1);
       sp.userData = { id: it.id, baseY: y, phase: i * .9, i };
       this.sprites.push(sp);
       this.root.add(sp);
@@ -343,7 +343,7 @@ export class Tree3D {
       }
       s.position.y = y;
       s.material.rotation = Math.sin(t * 1.3 + u.phase) * .12;
-      const sc = (u.topper ? 1.5 : .95) * (u.topper ? 1 : easeOutBack(appear));
+      const sc = (u.topper ? 1.5 : 1.1) * (u.topper ? 1 : easeOutBack(appear));
       s.scale.setScalar(Math.max(.0001, sc));
     });
 

@@ -418,7 +418,7 @@ function placeOrnament(key, x, y, size, opt = {}, isTopper = false) {
   const url = assetUrl(key);
   if (url) {
     // 貼紙風格的角色圖稍微放大一點
-    const k = isTopper ? 1.15 : 1.18, d = size * (k - 1) / 2;
+    const k = isTopper ? 1.2 : 1.34, d = size * (k - 1) / 2;
     return `<image href="${url}" x="${x - d}" y="${y - d * 1.4}" width="${size * k}" height="${size * k}" preserveAspectRatio="xMidYMid meet"/>`;
   }
   return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100" overflow="visible">${ornamentInner(key, isTopper)}</svg>`;
