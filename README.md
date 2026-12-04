@@ -33,6 +33,7 @@
 | `LLM_VERIFY_TLS` | 內部 CA 憑證時設為 `false` |
 | `LLM2_BASE_URL` / `LLM2_API_KEY` / `LLM2_MODEL` | 選填的第二個供應商。Google AI Studio：`https://generativelanguage.googleapis.com/v1beta/openai`，模型 ID 到 AI Studio 查 |
 | `LLM_ORDER` | 選填，優先順序。預設 `p1,p2`（先 CWA）；填 `p2,p1` = 先用 p2 的免費額度，用完或暫停才換 CWA |
+| `LLM2_FEATURES` | 選填，第二個供應商只處理哪些功能，例如 `invite,design`。免費額度的內容可能被 Google 拿去訓練，建議不要讓它處理含祝福內容的 `moderation`、`teaser`、`recap` |
 | `LLM_DAY_CAP` / `LLM2_DAY_CAP` | 每個供應商自己的每日上限（選填）。建議設成比免費額度低一點，到了就自動換下一個，不用等對方回 429 |
 | `AI_ENABLED` | 設好 key 並執行 `testLlm` 成功後，改成 `true` |
 | `LLM_PER_MIN` / `LLM_PER_DAY` | 全域 AI 限速，預設每分鐘 6 次、每天 300 次 |

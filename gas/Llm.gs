@@ -47,7 +47,10 @@ function providers_() {
       id: id, base: base, key: key,
       model: P['LLM' + n + '_MODEL'] || 'cwa_local-gemma-4-26b',
       verify: P['LLM' + n + '_VERIFY_TLS'] !== 'false',
-      perDay: Number(P['LLM' + n + '_DAY_CAP'] || 0)      // 這個供應商自己的每日上限（0 = 不限）
+      perDay: Number(P['LLM' + n + '_DAY_CAP'] || 0),     // 這個供應商自己的每日上限（0 = 不限）
+      // 這個供應商只處理哪些功能（逗號分隔，空白 = 全部）。免費額度的內容可能被拿去訓練，
+      // 所以預設只讓它做不含祝福內容的功能，例如 invite,design
+      features: String(P['LLM' + n + '_FEATURES'] || '').split(/[,\s]+/).filter(Boolean)
     });
   });
   // LLM_ORDER：優先順序，例如 p2,p1 = 先用免費額度（p2），用完或暫停才換 CWA（p1）
@@ -98,7 +101,9 @@ function llmChat_(feature, messages, opts) {
   opts = opts || {};
   var P = PropertiesService.getScriptProperties().getProperties();
   if (P.AI_ENABLED !== 'true') throw aiErr_('AI_DISABLED', 'AI 功能目前關閉');
-  var list = providers_().filter(function (p) { return !breakerOpen_(p.id) && !providerDayFull_(p); });
+  var list = providers_().filter(function (p) {
+    return !breakerOpen_(p.id) && !providerDayFull_(p) && (!p.features.length || p.features.indexOf(feature) >= 0);
+  });
   if (!providers_().length) throw aiErr_('AI_DISABLED', 'AI 功能目前關閉');
   if (!list.length) throw aiErr_('AI_PAUSED', 'AI 休息中，稍後再試');
 
@@ -118,6 +123,13 @@ function llmChat_(feature, messages, opts) {
 
 function callProvider_(pv, feature, msgs, opts, P) {
   if (!/^https:\/\/[^?#\s]+$/.test(pv.base)) throw aiErr_('AI_CONFIG', 'LLM 網址設定錯誤');
+  // Gemma 在 Gemini API 上不支援 system 角色：併進第一則 user 訊息
+  if (/gemma/i.test(pv.model) && /generativelanguage\.googleapis\.com/.test(pv.base)) {
+    var sys = msgs.filter(function (m) { return m.role === 'system'; }).map(function (m) { return m.content; }).join('\n');
+    var rest = msgs.filter(function (m) { return m.role !== 'system'; }).map(function (m) { return { role: m.role, content: m.content }; });
+    if (sys && rest.length) rest[0].content = sys + '\n\n' + rest[0].content;
+    msgs = rest.length ? rest : [{ role: 'user', content: sys }];
+  }
   var payload = JSON.stringify({
     model: pv.model,
     messages: msgs,
