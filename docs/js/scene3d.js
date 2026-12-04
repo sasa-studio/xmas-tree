@@ -14,7 +14,8 @@ const SNOW_N = { off: 0, light: 300, normal: 700, heavy: 1400, blizzard: 2600 };
 const texCache = new Map();
 
 export class Tree3D {
-  constructor(host, { onPick, topInset = 0, capture = false } = {}) {
+  constructor(host, { onPick, topInset = 0, bottomInset = 0, capture = false } = {}) {
+    this.bottomInset = bottomInset; // 下方被面板蓋住的高度（px）
     this.capture = capture;       // IG 圖卡用：保留畫面內容、不自動旋轉
     this.host = host;
     this.topInset = topInset;     // 上方被標題蓋住的高度（px），樹會往下讓開
@@ -104,12 +105,13 @@ export class Tree3D {
     this.camera.aspect = r.width / r.height;
     // 上方 topInset 像素被標題蓋住：整棵樹（高約 8.2、寬約 7.8）要放進剩下的區域
     const inset = Math.min(this.topInset, r.height * .3);
-    const free = (r.height - inset) / r.height;
+    const bottom = Math.min(this.bottomInset, r.height * .2);
+    const free = (r.height - inset - bottom) / r.height;
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const fit = Math.max(8.4 / (2 * t * free), 8.2 / (2 * t * this.camera.aspect)) * 1.0;
     // 視線往上抬，讓樹落在標題下方的中央
     const V = 2 * fit * t;
-    this.controls.target.set(0, 3.5 + (inset / 2 / r.height) * V, 0);
+    this.controls.target.set(0, 3.5 + ((inset - bottom) / 2 / r.height) * V, 0);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     if (!isFinite(dir.x)) dir.set(0, .08, 1).normalize();
     this.camera.position.copy(this.controls.target).addScaledVector(dir, fit);

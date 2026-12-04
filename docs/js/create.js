@@ -24,7 +24,7 @@ if (DEMO) { $('#demoBar').hidden = false; document.body.classList.add('demo-on')
 const getCreateTs = mountTurnstile($('#createTs'), CONFIG.TURNSTILE_SITEKEY);
 const getDesignTs = mountTurnstile($('#designTs'), CONFIG.TURNSTILE_SITEKEY);
 
-const stage = window.__stage = new Stage($('#stage'), { topInset: matchMedia('(max-width: 900px)').matches ? 90 : 190 });
+const stage = window.__stage = new Stage($('#stage'), { topInset: matchMedia('(max-width: 900px)').matches ? 90 : 190, bottomInset: matchMedia('(max-width: 900px)').matches ? 70 : 0 });
 let firstPaint = true;
 
 // ─────────────────────────── 選項 ───────────────────────────
@@ -220,4 +220,4 @@ function showResult(r, name) {
 }
 
 renderOptions();
-setMode(Stage.preferredMode() === '3d' && !matchMedia('(max-width: 900px)').matches ? '3d' : '2d');
+setMode(Stage.preferredMode());

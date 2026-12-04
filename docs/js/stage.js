@@ -95,7 +95,7 @@ export class Stage {
       const m = await load3D();
       if (!m.webglOk()) return false;
       this.el3d.hidden = false;
-      if (!this.t3d) this.t3d = new m.Tree3D(this.el3d, { onPick: id => this.o.onPick && this.o.onPick(id), topInset: this.o.topInset || 0 });
+      if (!this.t3d) this.t3d = new m.Tree3D(this.el3d, { onPick: id => this.o.onPick && this.o.onPick(id), topInset: this.o.topInset || 0, bottomInset: this.o.bottomInset || 0 });
       this.mode = '3d';
       this.el.classList.add('is-3d');
       this.el2d.hidden = true;
@@ -110,14 +110,15 @@ export class Stage {
       this.render2d(true);
       if (this.tree) this.snow.setLevel(snowLevel(this.tree));
     }
-    safeSet('xt_mode', mode);
+    try { sessionStorage.setItem('xt_mode', mode); } catch (e) { /* 無痕模式等情況不記也沒關係 */ }
     this.o.onPage && this.o.onPage(this.page, this.pages);
     return true;
   }
 
+  /** 預設 3D；這次瀏覽中切過 2D 就維持 2D，下次打開又回到 3D。 */
   static preferredMode() {
-    const saved = safeGet('xt_mode');
-    if (saved === '2d' || saved === '3d') return saved;
-    return matchMedia('(prefers-reduced-motion: reduce)').matches ? '2d' : '3d';
+    let saved = null;
+    try { saved = sessionStorage.getItem('xt_mode'); } catch (e) { /* ignore */ }
+    return saved === '2d' ? '2d' : '3d';
   }
 }
