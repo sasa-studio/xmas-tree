@@ -46,10 +46,46 @@ function providers_() {
     list.push({
       id: id, base: base, key: key,
       model: P['LLM' + n + '_MODEL'] || 'cwa_local-gemma-4-26b',
-      verify: P['LLM' + n + '_VERIFY_TLS'] !== 'false'
+      verify: P['LLM' + n + '_VERIFY_TLS'] !== 'false',
+      perDay: Number(P['LLM' + n + '_DAY_CAP'] || 0)      // 這個供應商自己的每日上限（0 = 不限）
     });
   });
+  // LLM_ORDER：優先順序，例如 p2,p1 = 先用免費額度（p2），用完或暫停才換 CWA（p1）
+  var order = String(P.LLM_ORDER || 'p1,p2').split(/[,\s]+/);
+  list.sort(function (a, b) {
+    var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib);
+  });
   return list;
+}
+
+/** 這個供應商今天的用量是否已達自訂上限（到了就換下一個，不必等對方回 429）。 */
+function providerDayFull_(pv) {
+  if (!pv.perDay) return false;
+  var n = Number(PropertiesService.getScriptProperties().getProperty('llm:pday:' + pv.id + ':' + dayKey_()) || 0);
+  return n >= pv.perDay;
+}
+
+function bumpProviderDay_(pv) {
+  var p = PropertiesService.getScriptProperties();
+  var k = 'llm:pday:' + pv.id + ':' + dayKey_();
+  p.setProperty(k, String(Number(p.getProperty(k) || 0) + 1));
+}
+
+/** 額度用完（429）：暫停這個供應商，不寄信、不算故障。每日額度用完就停到隔天。 */
+function pauseProvider_(id, ms, why) {
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('llm:breaker_until:' + id, String(Date.now() + ms));
+  p.setProperty('llm:breaker_why:' + id, why + ' @ ' + new Date().toISOString());
+}
+
+function msUntilTomorrow_() {
+  // Google 的免費額度在太平洋時間午夜重置，約是台灣 15:00～16:00；保守停到台灣時間 16:10
+  var now = new Date();
+  var tw = new Date(now.getTime() + 8 * 3600000);
+  var target = Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate(), 16, 10) - 8 * 3600000;
+  if (target <= now.getTime()) target += 86400000;
+  return Math.min(target - now.getTime(), 24 * 3600000);
 }
 
 /**
@@ -62,7 +98,7 @@ function llmChat_(feature, messages, opts) {
   opts = opts || {};
   var P = PropertiesService.getScriptProperties().getProperties();
   if (P.AI_ENABLED !== 'true') throw aiErr_('AI_DISABLED', 'AI 功能目前關閉');
-  var list = providers_().filter(function (p) { return !breakerOpen_(p.id); });
+  var list = providers_().filter(function (p) { return !breakerOpen_(p.id) && !providerDayFull_(p); });
   if (!providers_().length) throw aiErr_('AI_DISABLED', 'AI 功能目前關閉');
   if (!list.length) throw aiErr_('AI_PAUSED', 'AI 休息中，稍後再試');
 
@@ -74,7 +110,7 @@ function llmChat_(feature, messages, opts) {
     } catch (err) {
       lastErr = err;
       // 只有「這個供應商不能用」才換下一個；額度、忙碌、內容太長等直接回報
-      if (['AI_BLOCKED', 'AI_UPSTREAM'].indexOf(err.userCode) < 0) throw err;
+      if (['AI_BLOCKED', 'AI_UPSTREAM', 'AI_QUOTA_PROVIDER'].indexOf(err.userCode) < 0) throw err;
     }
   }
   throw lastErr || aiErr_('AI_UPSTREAM', 'AI 暫時無法使用');
@@ -96,6 +132,7 @@ function callProvider_(pv, feature, msgs, opts, P) {
   acquireSlot_(Number(P.LLM_PER_MIN || 6), Number(P.LLM_PER_DAY || 300));
   var t0 = Date.now();
   var tag = feature + '@' + pv.id;
+  bumpProviderDay_(pv);
   try {
     var res = UrlFetchApp.fetch(pv.base + '/chat/completions', {
       method: 'post',
@@ -121,7 +158,14 @@ function callProvider_(pv, feature, msgs, opts, P) {
         '\n\n這個供應商會自動暫停、不會重試；有設定備援的話會改用備援。若持續發生，可以拿 Support ID 跟服務提供者確認。');
       throw aiErr_('AI_BLOCKED', 'AI 暫時無法使用');
     }
-    if (code === 429 || code >= 500) {
+    if (code === 429) {
+      // 額度用完：每日額度 → 停到明天；每分鐘額度 → 停 2 分鐘。都直接換下一個供應商
+      var daily = /per.?day|PerDay|daily|requests_per_day/i.test(text);
+      pauseProvider_(pv.id, daily ? msUntilTomorrow_() : 2 * 60000, daily ? 'quota_day' : 'quota_min');
+      aiLog_(tag, opts.treeId, daily ? 'quota_day' : 'quota_min', Date.now() - t0, text.slice(0, 120));
+      throw aiErr_('AI_QUOTA_PROVIDER', 'AI 暫時無法使用');
+    }
+    if (code >= 500) {
       countFail_(pv.id);
       aiLog_(tag, opts.treeId, 'http_' + code, Date.now() - t0, '');
       throw aiErr_('AI_UPSTREAM', 'AI 暫時無法使用');
