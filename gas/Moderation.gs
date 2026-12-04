@@ -99,7 +99,16 @@ function processModerationQueue() {
         });
       });
     } catch (err) {
-      // AI 不可用：這批維持 pending，下次排程再試；熔斷時直接結束
+      if (err && err.userCode === 'AI_BLOCKED') {
+        // 被 WAF 擋：同樣的內容不再送第二次，改用機械判斷結案
+        batch.forEach(function (o) {
+          var r = resolveWithoutAi_(o);
+          r.mod_attempts = MOD.MAX_ATTEMPTS;
+          updateRow_('ornaments', o._row, r);
+        });
+        return;
+      }
+      // 其他錯誤（忙碌、額度）：這批維持 pending，下次排程再試
       batch.forEach(function (o) {
         updateRow_('ornaments', o._row, { mod_attempts: Number(o.mod_attempts || 0) + 1 });
       });
@@ -108,35 +117,55 @@ function processModerationQueue() {
   }
 }
 
-/** 一次請求審 N 則，回傳與輸入同順序的陣列 [{label, reason}]。 */
+/**
+ * 一次請求審 N 則，回傳與輸入同順序的陣列 [{label, reason}]。
+ * 提示詞刻意寫得平鋪直敘：不列一長串負面字眼、不用 JSON 格式範例（引號、括號多容易被 WAF 誤判）。
+ */
 function moderateBatch_(batch) {
   var system = [
-    '你是線上聖誕樹留言的審核員。收件人會在聖誕節打開這些祝福，有些是匿名的。',
-    '請判斷每則留言會不會讓收件人難過、受傷或不舒服，例如：人身攻擊、羞辱外貌或身材、詛咒、威脅、',
-    '騷擾、性暗示、歧視、惡意嘲諷、揭露隱私、挑撥感情。',
-    '朋友之間明顯善意的玩笑、吐槽、自嘲、撒嬌，算 ok。不確定時，以收件人的感受為準。',
-    '只輸出 JSON 陣列，不要其他文字，格式：',
-    '[{"i":0,"label":"ok"},{"i":1,"label":"flag","reason":"12 字以內的原因"}]'
+    '你幫忙看聖誕卡片上的祝福留言，判斷收到的人看了會不會不開心。',
+    '朋友之間善意的玩笑、吐槽、自嘲、撒嬌都算可以。不確定時，以收到的人的感受為準。',
+    '每則回覆一行，格式是 編號 可以，或 編號 不行 加上 10 字以內的原因。',
+    '例如：',
+    '1 可以',
+    '2 不行 取笑外表',
+    '只輸出這些行，不要其他文字。'
   ].join('\n');
   var lines = batch.map(function (o, i) {
-    return '[' + i + '] ' + Array.from(String(o.message)).slice(0, 300).join('').replace(/\n+/g, ' ');
+    return (i + 1) + ' ' + modText_(o.message);
   });
   var out = llmChat_('moderation', [
     { role: 'system', content: system },
     { role: 'user', content: lines.join('\n') }
-  ], { maxTokens: 60 + batch.length * 40, temperature: 0 });
+  ], { maxTokens: 40 + batch.length * 24, temperature: 0 });
 
-  var arr = extractJson_(out);
   var results = [];
-  if (Array.isArray(arr)) {
-    arr.forEach(function (r) {
-      var i = Number(r && r.i);
-      if (i >= 0 && i < batch.length && (r.label === 'ok' || r.label === 'flag')) {
-        results[i] = { label: r.label, reason: String(r.reason || '').slice(0, 20) };
-      }
-    });
-  }
+  String(out || '').split(/\n+/).forEach(function (line) {
+    var m = line.match(/^\s*\D{0,3}?(\d{1,2})\D{0,3}?\s*(不行|可以)\s*[，,：:]?\s*(.*)$/);
+    if (!m) return;
+    var i = Number(m[1]) - 1;
+    if (i >= 0 && i < batch.length && !results[i]) {
+      results[i] = { label: m[2] === '不行' ? 'flag' : 'ok', reason: String(m[3] || '').slice(0, 20) };
+    }
+  });
   return results;
+}
+
+/** 送審用的文字：只留到 300 字、換行改空白、去掉 emoji 和容易被當成程式語法的符號。 */
+function modText_(msg) {
+  return Array.from(String(msg)).slice(0, 300).join('')
+    .replace(/\n+/g, ' ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/["'`{}\[\]<>;=|$%\\]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/** WAF 擋下時不重送同樣的內容：有「可能是玩笑也可能是惡意」字詞的先收起來，其餘放行。 */
+function resolveWithoutAi_(o) {
+  var norm = normalizeForMatch_(o.message);
+  var soft = SOFT_WORDS.some(function (w) { return norm.indexOf(normalizeForMatch_(w)) >= 0; });
+  return soft ? { mod_status: 'flagged', mod_reason: '自動檢查無法判斷，先幫你收起來' }
+              : { mod_status: 'ok', mod_reason: '' };
 }
 
 /** 刪掉 3 天前的每日 AI 計數屬性，避免越積越多。 */

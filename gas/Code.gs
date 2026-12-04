@@ -25,7 +25,7 @@ var CFG = {
 };
 
 var TREE_KEYS = ['classic', 'snowy', 'pine', 'gold', 'frost', 'sakura', 'pastel', 'round', 'spiral'];
-var BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
+var BG_KEYS = ['night', 'village', 'castle', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
 var SNOW_LEVELS = ['off', 'light', 'normal', 'heavy', 'blizzard'];
 var SONGS = ['none', 'jingle', 'wish', 'silent', 'deck', 'joy'];
 
