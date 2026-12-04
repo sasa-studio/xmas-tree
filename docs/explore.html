@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>逛逛大家的樹｜沙沙的聖誕樹</title>
+  <meta name="description" content="看看大家公開的聖誕樹，幫喜歡的樹掛一顆祝福。">
+  <meta property="og:title" content="逛逛大家的聖誕樹 🎄">
+  <meta property="og:image" content="assets/chars/sasa_hero.webp">
+  <meta name="theme-color" content="#0e2a30">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="assets/chars/sasa_hi.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;700;900&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-explore">
+  <div id="demoBar" class="demo-bar" hidden>示範模式：只看得到這個瀏覽器裡公開的樹</div>
+  <header class="ex-head">
+    <nav class="home-links"><a class="home-link" href="index.html">＋ 我也要種一棵</a></nav>
+    <h1>逛逛大家的樹</h1>
+    <p>這裡只有主人選擇公開的樹。祝福一樣封存到聖誕節，而且只有樹的主人看得到。</p>
+    <div class="ex-bar">
+      <div class="seg" role="tablist" aria-label="排序">
+        <button role="tab" aria-selected="true" data-tab="top">最熱門</button>
+        <button role="tab" aria-selected="false" data-tab="fresh">最新種的</button>
+      </div>
+      <button class="btn sm" id="randomBtn">隨便逛逛</button>
+    </div>
+  </header>
+  <main class="ex-grid" id="grid" aria-live="polite"><p class="ex-empty">載入中…</p></main>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="js/explore.js"></script>
+</body>
+</html>

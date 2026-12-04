@@ -56,7 +56,7 @@ var THEMES = {
 var SHEETS = {
   trees: ['tree_id', 'name', 'theme', 'tree_style', 'topper', 'background', 'timezone',
           'unlock_at', 'close_at', 'owner_hash', 'accepting', 'created_at',
-          'invite_json', 'invite_count', 'teaser_json', 'teaser_at', 'teaser_count', 'recap_json', 'custom_json'],
+          'invite_json', 'invite_count', 'teaser_json', 'teaser_at', 'teaser_count', 'recap_json', 'custom_json', 'listed'],
   ornaments: ['id', 'tree_id', 'seq', 'ornament', 'nickname', 'message', 'is_public',
               'sender_hash', 'created_at', 'mod_status', 'mod_reason', 'mod_attempts', 'reported_count'],
   reports: ['ornament_id', 'tree_id', 'reason', 'created_at'],
@@ -115,7 +115,8 @@ var ROUTES = {
   aiInvite: aiInvite_,
   aiTeaser: aiTeaser_,
   aiRecap: aiRecap_,
-  aiDesign: aiDesign_
+  aiDesign: aiDesign_,
+  leaderboard: leaderboard_
 };
 
 var WRITE_ACTIONS = {
@@ -229,6 +230,7 @@ function publicTree_(t, count) {
     closeAt: Number(t.close_at),
     accepting: isTrue_(t.accepting) && Date.now() < Number(t.close_at),
     custom: parseJson_(t.custom_json) || {},
+    listed: isTrue_(t.listed),
     count: count
   };
 }
@@ -369,6 +371,13 @@ function ownerUpdate_(req) {
   var T = THEMES[tree.theme] || THEMES.classic;
   var patch = {};
   if (typeof req.accepting === 'boolean') patch.accepting = req.accepting;
+  if (typeof req.listed === 'boolean') {
+    // 上榜前先用字詞清單檢查樹名，不友善的名字不能公開
+    if (req.listed && mechanicalModeration_(String(req.name || tree.name)).status === 'flagged') {
+      throw userErr_('BAD_NAME', '樹的名字有不適合公開的字，改個名字再公開吧');
+    }
+    patch.listed = req.listed;
+  }
   if (req.treeStyle && T.trees.indexOf(req.treeStyle) >= 0) patch.tree_style = req.treeStyle;
   if (req.topper && T.toppers.indexOf(req.topper) >= 0) patch.topper = req.topper;
   if (req.background && T.backgrounds.indexOf(req.background) >= 0) patch.background = req.background;
@@ -385,7 +394,12 @@ function ownerUpdate_(req) {
     });
     patch.custom_json = JSON.stringify(cleanCustom_(merged));
   }
+  if (patch.name && isTrue_(tree.listed) && patch.listed !== false &&
+      mechanicalModeration_(patch.name).status === 'flagged') {
+    patch.listed = false;          // 改成不友善的名字就自動下榜
+  }
   updateRow_('trees', tree._row, patch);
+  if ('listed' in patch || patch.name) CacheService.getScriptCache().remove('leaderboard:v1');
   return { updated: Object.keys(patch) };
 }
 
@@ -447,7 +461,22 @@ var _ss = null;
 function ss_() {
   if (_ss) return _ss;
   _ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(prop_('SHEET_ID'));
+  ensureHeaders_(_ss);
   return _ss;
+}
+
+/** 新增欄位時自動補上標題列（每 6 小時最多檢查一次）。 */
+function ensureHeaders_(ss) {
+  var cache = CacheService.getScriptCache();
+  if (cache.get('hdr:v2')) return;
+  Object.keys(SHEETS).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh) return;
+    var want = SHEETS[name];
+    var have = sh.getRange(1, 1, 1, want.length).getValues()[0];
+    if (want.some(function (h, i) { return have[i] !== h; })) sh.getRange(1, 1, 1, want.length).setValues([want]);
+  });
+  cache.put('hdr:v2', '1', 21600);
 }
 
 function readAll_(name) {
@@ -499,6 +528,45 @@ function findOrnamentRow_(treeId, ornamentId) {
   var o = ornamentsOf_(treeId).filter(function (x) { return String(x.id) === String(ornamentId); })[0];
   if (!o) throw userErr_('NO_ORNAMENT', '找不到這顆吊飾');
   return { row: o._row, obj: o };
+}
+
+// ────────────────────────────── 排行榜 ──────────────────────────────
+
+/**
+ * 公開的樹（主人自己打開「公開到排行榜」才會出現）。只回傳樹名、外觀與祝福數，不含任何留言。
+ * 結果快取 5 分鐘，人多時不會每次都掃整張試算表。
+ */
+function leaderboard_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('leaderboard:v1');
+  if (hit) return JSON.parse(hit);
+  var now = Date.now();
+  var trees = readAll_('trees').filter(function (t) {
+    return isTrue_(t.listed) && now < Number(t.close_at);
+  });
+  var counts = {};
+  readAll_('ornaments').forEach(function (o) {
+    if (o.mod_status === 'hidden') return;
+    counts[o.tree_id] = (counts[o.tree_id] || 0) + 1;
+  });
+  var card = function (t) {
+    return {
+      treeId: String(t.tree_id), name: String(t.name), theme: t.theme, treeStyle: t.tree_style,
+      topper: t.topper, background: t.background, count: counts[t.tree_id] || 0,
+      createdAt: Number(t.created_at), unlockAt: Number(t.unlock_at)
+    };
+  };
+  var all = trees.map(card);
+  var out = {
+    top: all.slice().sort(function (a, b) { return b.count - a.count || a.createdAt - b.createdAt; }).slice(0, 20),
+    fresh: all.slice().sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 12),
+    total: all.length,
+    // 隨便逛逛用：最多 60 棵的 id
+    pool: all.map(function (c) { return c.treeId; }).slice(-60),
+    at: now
+  };
+  cache.put('leaderboard:v1', JSON.stringify(out), 300);
+  return out;
 }
 
 // ────────────────────────────── 雜項工具 ──────────────────────────────

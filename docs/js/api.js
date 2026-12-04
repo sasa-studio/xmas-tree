@@ -83,7 +83,7 @@ async function mock(action, p) {
         treeId: rid(10), ownerCode: [rid(4), rid(4), rid(4), rid(4)].join('-'),
         name: String(p.name || '').slice(0, 20), theme, treeStyle: p.treeStyle, topper: p.topper,
         background: p.background, timezone: p.timezone, custom: p.custom || {}, unlockAt: localMidnight(y, 11, 25),
-        closeAt: localMidnight(y + 1, 0, 1), accepting: true, invite: null, inviteCount: 0, teaser: null, recap: null
+        closeAt: localMidnight(y + 1, 0, 1), accepting: true, listed: false, createdAt: Date.now(), invite: null, inviteCount: 0, teaser: null, recap: null
       };
       if (!t.name) throw new ApiError('BAD_NAME', '請輸入樹的名字');
       d.trees[t.treeId] = t; save(d);
@@ -143,6 +143,10 @@ async function mock(action, p) {
         Object.entries(p.custom).forEach(([k, v]) => { if (v === null) delete tree.custom[k]; else if (v !== undefined) tree.custom[k] = v; });
       }
       if (typeof p.accepting === 'boolean') tree.accepting = p.accepting;
+      if (typeof p.listed === 'boolean') {
+        if (p.listed && STRONG.some(w => String(tree.name).includes(w))) throw new ApiError('BAD_NAME', '樹的名字有不適合公開的字，改個名字再公開吧');
+        tree.listed = p.listed;
+      }
       save(d); return { updated: true };
     }
     case 'ownerHide': {
@@ -150,6 +154,16 @@ async function mock(action, p) {
       const o = d.ornaments.find(x => x.id === p.ornamentId);
       if (o) { o.status = p.hidden ? 'hidden' : 'ok'; o.reason = p.hidden ? '擁有者隱藏' : '擁有者確認'; save(d); }
       return { hidden: !!p.hidden };
+    }
+    case 'leaderboard': {
+      const cards = Object.values(d.trees).filter(t => t.listed && now < t.closeAt).map(t => ({
+        treeId: t.treeId, name: t.name, theme: t.theme, treeStyle: t.treeStyle, topper: t.topper, background: t.background,
+        count: ornsOf(t.treeId).filter(o => o.status !== 'hidden').length, createdAt: t.createdAt || 0, unlockAt: t.unlockAt }));
+      return {
+        top: cards.slice().sort((a, b) => b.count - a.count || a.createdAt - b.createdAt).slice(0, 20),
+        fresh: cards.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 12),
+        total: cards.length, pool: cards.map(c => c.treeId).slice(-60), at: now
+      };
     }
     case 'aiStatus': return { enabled: true, paused: false, demo: true };
     case 'aiInvite': {

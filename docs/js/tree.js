@@ -378,6 +378,7 @@ function ownerSheet() {
     ${o.unlocked ? after : before}
     <div class="owner-tools">
       <label class="switch"><input type="checkbox" id="accepting" ${t.accepting ? 'checked' : ''}> 開放收件</label>
+      <label class="switch" title="打開後，樹名和祝福數會出現在「逛逛大家的樹」，陌生人也能來掛祝福。留言內容一樣不會公開。"><input type="checkbox" id="listed" ${t.listed ? 'checked' : ''}> 公開到排行榜</label>
       <button class="btn sm" id="lookBtn">換裝飾</button>
       <button class="btn sm" id="manageBtn">管理連結</button>
     </div>
@@ -386,6 +387,13 @@ function ownerSheet() {
   $('#accepting', m.el).addEventListener('change', async e => {
     try { await api('ownerUpdate', { treeId, ownerCode: getOwnerCode(treeId), accepting: e.target.checked }); toast(e.target.checked ? '已開放收件' : '已暫停收件'); load(); }
     catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
+  });
+  $('#listed', m.el).addEventListener('change', async e => {
+    try {
+      await api('ownerUpdate', { treeId, ownerCode: getOwnerCode(treeId), listed: e.target.checked });
+      toast(e.target.checked ? '已公開到排行榜，大約 5 分鐘內會出現' : '已從排行榜移除');
+      S.tree.listed = e.target.checked;
+    } catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
   });
   $('#lookBtn', m.el).addEventListener('click', () => { m.close(); lookEditor(); });
   $('#manageBtn', m.el).addEventListener('click', () => {
