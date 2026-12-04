@@ -17,19 +17,23 @@ export const XMAS_CHARS = ['xmas_sasa_ball', 'xmas_sasa_gift', 'xmas_sasa_star',
 export const ACCESSORIES = ['gift', 'letter', 'sock', 'candy', 'ball', 'bell', 'star', 'heart', 'wreath', 'snowman',
   'ginger', 'cocoa', 'mitten', 'cookie', 'flake', 'pine'];
 
+// 角色貼圖（平常版）
+export const CHAR_STICKERS = ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
+  'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
+  'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'];
+
+// 兩個主題都能用全部的吊飾，主題只決定預設外觀與排序
 export const THEMES = {
   classic: {
     label: '經典聖誕',
-    ornaments: ACCESSORIES,
-    toppers: ['star', 'bow', 'flake', 'bell'],
+    ornaments: [...ACCESSORIES, ...XMAS_CHARS, ...CHAR_STICKERS],
+    toppers: ['star', 'bow', 'flake', 'bell', 'xmas_sasa_star', 'xmas_hulu', 'sasa_hero'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
   },
   chinchilla: {
     label: '沙沙與朋友們',
-    ornaments: [...XMAS_CHARS, 'sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
-                'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
-                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', ...ACCESSORIES],
+    ornaments: [...XMAS_CHARS, ...ACCESSORIES, ...CHAR_STICKERS],
     toppers: ['xmas_sasa_star', 'sasa_hero', 'xmas_hulu', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
@@ -270,6 +274,8 @@ export function renderBackdrop(key, opt = {}) {
  * @param {Array}  items [{ornament, nickname, id}]（單頁，最多 20 個）
  * @param {object} opt   {interactive, showNames, still, grow, inlined}
  */
+let _uid = 0;
+
 export function renderScene(tree, items = [], opt = {}) {
   const st = treeStyle(tree);
   const bg = BACKGROUNDS[tree.background] || BACKGROUNDS.night;
@@ -282,40 +288,95 @@ export function renderScene(tree, items = [], opt = {}) {
     { apex: 62, bottom: 212, hw: 92 }
   ];
 
-  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" class="scene-svg${opt.grow ? ' grow' : ''}" overflow="visible">`;
+  const u = 't' + (++_uid);                // 每張 SVG 自己的 id，避免頁面上多棵樹互相干擾
+  const fill = c => `url(#${u}g${c.slice(1)})`;
+  const grads = [...new Set(st.tiers)].map(c => `<linearGradient id="${u}g${c.slice(1)}" x1="0" y1="0" x2="1" y2=".25">
+      <stop offset="0" stop-color="${shade(c, .16)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -.24)}"/></linearGradient>`).join('');
+  const dark = bg.dark;
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" class="scene-svg${opt.grow ? ' grow' : ''}" overflow="visible">
+    <defs>${grads}
+      <radialGradient id="${u}halo"><stop offset="0" stop-color="#ffe7a8" stop-opacity="${dark ? .38 : .22}"/><stop offset="1" stop-color="#ffe7a8" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}shadow"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    </defs>`;
+  // 樹後面的暖光
+  svg += `<ellipse cx="200" cy="290" rx="230" ry="250" fill="url(#${u}halo)"/>`;
   svg += `<ellipse cx="200" cy="494" rx="210" ry="40" fill="${bg.shade}"/>`;
   svg += `<ellipse cx="200" cy="488" rx="196" ry="33" fill="${bg.ground}"/>`;
+  svg += `<ellipse cx="200" cy="482" rx="170" ry="20" fill="url(#${u}shadow)"/>`;
+  // 樹裙
+  const skirt = cc ? ['#e06b8b', '#fff'] : ['#c8364a', '#fff'];
+  svg += `<path d="M110 476 Q200 446 290 476 Q296 492 280 496 Q200 510 120 496 Q104 492 110 476Z" fill="${skirt[0]}"/>
+    <path d="M112 488 Q200 512 288 488" fill="none" stroke="${skirt[1]}" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 9"/>`;
   svg += presents(tree);
   svg += `<g class="tree-body">`;
-  svg += `<rect x="180" y="440" width="40" height="50" rx="8" fill="${st.trunk}" stroke="${ink}" stroke-width="${sw}"/>`;
+  svg += `<rect x="181" y="436" width="38" height="50" rx="6" fill="${st.trunk}" stroke="${ink}" stroke-width="${sw}"/>
+    <path d="M190 446 v30 M200 442 v36 M210 448 v28" stroke="${shade(st.trunk, -.3)}" stroke-width="2" opacity=".5" stroke-linecap="round"/>`;
+
+  const rnd = seeded(7);
+  // 針葉：短短的亮色、暗色筆觸，讓表面不再是一整片平塗
+  const needles = (cx, top, bottom, hw, base, n) => {
+    let o = '';
+    for (let k = 0; k < n; k++) {
+      const yy = top + 14 + rnd() * (bottom - top - 22);
+      const ww = hw * (yy - top) / (bottom - top) * .86;
+      const xx = cx + (rnd() * 2 - 1) * ww;
+      const light = xx < cx;
+      o += `<path d="M${xx.toFixed(1)} ${yy.toFixed(1)} l${(light ? -4 : 4)} 6" stroke="${shade(base, light ? .3 : -.3)}" stroke-width="2" stroke-linecap="round" opacity=".55"/>`;
+    }
+    return o;
+  };
+  // 枝葉層次：每層內部再畫兩道往下彎的弧線
+  const layers = (cx, top, bottom, hw, base) => {
+    let o = '';
+    [.42, .72].forEach(f => {
+      const y = top + (bottom - top) * f, w = hw * f * .92, n = 4, step = w * 2 / n;
+      let d = `M${(cx - w).toFixed(1)} ${y.toFixed(1)}`;
+      for (let k = 0; k < n; k++) d += ` Q${(cx - w + step * (k + .5)).toFixed(1)} ${(y + 9).toFixed(1)} ${(cx - w + step * (k + 1)).toFixed(1)} ${y.toFixed(1)}`;
+      o += `<path d="${d}" fill="none" stroke="${shade(base, -.28)}" stroke-width="2.4" stroke-linecap="round" opacity=".45"/>`;
+      o += `<path d="${d}" transform="translate(0 -2.5)" fill="none" stroke="${shade(base, .22)}" stroke-width="1.6" stroke-linecap="round" opacity=".4"/>`;
+    });
+    return o;
+  };
 
   if (st.shape === 'round') {
     [[200, 360, 150], [200, 238, 116], [200, 138, 78]].forEach(([cx, cy, r], i) => {
-      svg += `<g class="tier" style="--i:${i}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${st.tiers[2 - i] || st.tiers[0]}" stroke="${ink}" stroke-width="${sw}"/>
-        <circle cx="${cx - r * .35}" cy="${cy - r * .35}" r="${r * .32}" fill="#fff" opacity=".12"/></g>`;
+      const c = st.tiers[2 - i] || st.tiers[0];
+      svg += `<g class="tier" style="--i:${i}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill(c)}" stroke="${ink}" stroke-width="${sw}"/>
+        <circle cx="${cx - r * .35}" cy="${cy - r * .38}" r="${r * .3}" fill="#fff" opacity=".14"/>
+        ${needles(cx, cy - r * .8, cy + r * .8, r * .9, c, 26)}</g>`;
     });
   } else if (st.shape === 'spiral') {
-    svg += `<g class="tier" style="--i:0"><path d="M200 60 L370 455 L30 455Z" fill="${st.tiers[0]}" opacity=".35"/></g>`;
+    svg += `<g class="tier" style="--i:0"><path d="M200 60 L370 455 L30 455Z" fill="${st.tiers[0]}" opacity=".28"/>
+      <path d="M200 60 L370 455 M200 60 L30 455" stroke="#f6e7b8" stroke-width="1.2" opacity=".35"/></g>`;
   } else if (st.shape === 'jagged') {
     const jt = [{ apex: 260, bottom: 460, hw: 182 }, { apex: 180, bottom: 370, hw: 150 }, { apex: 110, bottom: 285, hw: 115 }, { apex: 58, bottom: 200, hw: 80 }];
     jt.forEach((t, i) => {
-      svg += `<g class="tier" style="--i:${i}"><path d="${jaggedPath(200, t.apex, t.bottom, t.hw)}" fill="${st.tiers[3 - i] || st.tiers[0]}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/></g>`;
+      const c = st.tiers[3 - i] || st.tiers[0];
+      svg += `<g class="tier" style="--i:${i}"><path d="${jaggedPath(200, t.apex, t.bottom, t.hw)}" fill="${fill(c)}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>
+        ${needles(200, t.apex, t.bottom, t.hw, c, 34)}</g>`;
     });
   } else {
     tiers.forEach((t, i) => {
-      svg += `<g class="tier" style="--i:${i}"><path d="${tierPath(200, t.apex, t.bottom, t.hw)}" fill="${st.tiers[2 - i]}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-      svg += `<path d="${tierPath(200 - t.hw * 0.18, t.apex + 18, t.bottom - 16, t.hw * 0.42)}" fill="#fff" opacity="0.08"/>`;
+      const c = st.tiers[2 - i];
+      svg += `<g class="tier" style="--i:${i}">`;
+      // 下緣的陰影，讓上一層看起來蓋在下一層上面
+      if (i < 2) svg += `<path d="${tierPath(200, t.apex + 10, t.bottom + 8, t.hw * .96)}" fill="#000" opacity=".16"/>`;
+      svg += `<path d="${tierPath(200, t.apex, t.bottom, t.hw)}" fill="${fill(c)}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+      svg += layers(200, t.apex, t.bottom, t.hw, c);
+      svg += needles(200, t.apex, t.bottom, t.hw, c, 30);
       if (st.snow) {
-        svg += `<path d="${snowEdge(200, t.bottom, t.hw)}" fill="#f7fbff" opacity="0.95"/>`;
+        svg += `<path d="${snowEdge(200, t.bottom, t.hw)}" fill="#f7fbff" opacity="0.96"/>`;
+        svg += `<path d="${snowEdge(200, t.bottom, t.hw)}" fill="none" stroke="#c9d8ea" stroke-width="1.2" opacity=".7"/>`;
         if (i === 2) {
           const h = (t.bottom - t.apex) * 0.3;
-          svg += `<path d="${tierPath(200, t.apex - 2, t.apex + h, t.hw * h / (t.bottom - t.apex), 4, 7)}" fill="#f7fbff" opacity="0.95"/>`;
+          svg += `<path d="${tierPath(200, t.apex - 2, t.apex + h, t.hw * h / (t.bottom - t.apex), 4, 7)}" fill="#f7fbff" opacity="0.96"/>`;
         }
       }
       svg += `</g>`;
     });
   }
-  const rnd = seeded(7);
   if (st.sparkle) {
     for (let i = 0; i < 26; i++) {
       const y = 90 + rnd() * 360, w = (y - 60) * 0.42, x = 200 + (rnd() * 2 - 1) * w;
@@ -328,7 +389,7 @@ export function renderScene(tree, items = [], opt = {}) {
       svg += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="4" ry="2.6" fill="#fff" opacity=".7" transform="rotate(${(rnd() * 180).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})"/>`;
     }
   }
-  svg += garland(tree, st, tiers, opt.still);
+  svg += garland(tree, st, tiers, opt.still, u);
   svg += `</g>`;
 
   items.slice(0, PER_PAGE).forEach((it, i) => {
@@ -406,7 +467,7 @@ function snowEdge(cx, bottom, hw, n = 6, dip = 12) {
   return d + ' Z';
 }
 
-function garland(tree, st, tiers, still) {
+function garland(tree, st, tiers, still, u) {
   const colors = lightColors(tree);
   const cls = still ? '' : 'light';
   let out = '';
@@ -430,12 +491,20 @@ function garland(tree, st, tiers, still) {
     rows = ts.map(t => ({ y0: t.apex + (t.bottom - t.apex) * 0.55, y1: t.bottom - 18, w0: t.hw * 0.55, w1: t.hw * 0.88 }));
   }
   rows.forEach(({ y0, y1, w0, w1 }, k) => {
-    out += `<path d="M ${200 - w0} ${y0} Q 200 ${y1 + 22} ${200 + w1} ${y1}" fill="none" stroke="#f3e3b5" stroke-width="1.4" opacity=".7"/>`;
+    const d = `M ${200 - w0} ${y0} Q 200 ${y1 + 22} ${200 + w1} ${y1}`;
+    // 金色珠串（另一條往反方向垂下）
+    const bead = `M ${200 + w0 * .9} ${y0 - 6} Q 200 ${y1 + 8} ${200 - w1 * .92} ${y1 - 4}`;
+    out += `<path d="${bead}" fill="none" stroke="#a8832e" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 7" opacity=".6"/>`;
+    out += `<path d="${bead}" fill="none" stroke="#f6d46b" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="0 7"/>`;
+    out += `<path d="${d}" fill="none" stroke="#3b3a30" stroke-width="1.4" opacity=".55"/>`;
     for (let i = 0; i <= 7; i++) {
       const p = i / 7;
       const x = (1 - p) * (1 - p) * (200 - w0) + 2 * (1 - p) * p * 200 + p * p * (200 + w1);
       const y = (1 - p) * (1 - p) * y0 + 2 * (1 - p) * p * (y1 + 22) + p * p * y1;
-      out += `<circle class="${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${colors[(i + k) % colors.length]}" style="animation-delay:${((i * 0.37 + k * 0.5) % 2).toFixed(2)}s"/>`;
+      const delay = ((i * 0.37 + k * 0.5) % 2).toFixed(2);
+      if (u) out += `<circle class="${cls}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="11" fill="url(#${u}glow)" opacity=".55" style="animation-delay:${delay}s"/>`;
+      out += `<ellipse class="${cls}" cx="${x.toFixed(1)}" cy="${(y + 1).toFixed(1)}" rx="3.6" ry="4.6" fill="${colors[(i + k) % colors.length]}" style="animation-delay:${delay}s"/>
+        <circle cx="${(x - 1).toFixed(1)}" cy="${(y - .5).toFixed(1)}" r="1.2" fill="#fff" opacity=".8"/>`;
     }
   });
   return out;

@@ -104,10 +104,10 @@ export class Tree3D {
     const inset = Math.min(this.topInset, r.height * .3);
     const free = (r.height - inset) / r.height;
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const fit = Math.max(8.2 / (2 * t * free), 7.8 / (2 * t * this.camera.aspect)) * 1.04;
+    const fit = Math.max(8.4 / (2 * t * free), 7.6 / (2 * t * this.camera.aspect)) * 1.02;
     // 視線往上抬，讓樹落在標題下方的中央
     const V = 2 * fit * t;
-    this.controls.target.set(0, 3.3 + (inset / 2 / r.height) * V, 0);
+    this.controls.target.set(0, 3.5 + (inset / 2 / r.height) * V, 0);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     if (!isFinite(dir.x)) dir.set(0, .08, 1).normalize();
     this.camera.position.copy(this.controls.target).addScaledVector(dir, fit);
@@ -136,12 +136,24 @@ export class Tree3D {
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.32, .4, 1.1, 10), mat(st.trunk));
     trunk.position.y = .5;
     this.root.add(trunk);
+    // 地面柔影與樹裙
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(3.4, 40), new THREE.MeshBasicMaterial({ map: radialTexture('rgba(0,0,0,.35)'), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02;
+    this.root.add(shadow);
+    const skirtColor = cc ? '#e06b8b' : '#c8364a';
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.75, .12, 28), new THREE.MeshStandardMaterial({ color: skirtColor, roughness: .95 }));
+    skirt.position.y = .06;
+    this.root.add(skirt);
+    const fur = new THREE.Mesh(new THREE.TorusGeometry(1.72, .09, 6, 40), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }));
+    fur.rotation.x = Math.PI / 2; fur.position.y = .1;
+    this.root.add(fur);
 
     // 樹身：記住每個高度的半徑，吊飾和燈串會貼著表面放
     this.parts = [];
+    // 多層、下緣往下垂的枝葉：[半徑, 高, 中心高度]
     const tierDefs = st.shape === 'jagged'
-      ? [[2.7, 2.4, 1.9], [2.2, 2.1, 3.0], [1.7, 1.9, 4.0], [1.1, 1.6, 5.0]]
-      : [[2.6, 2.6, 2.0], [2.0, 2.3, 3.4], [1.35, 1.9, 4.75]];
+      ? [[2.75, 1.9, 1.55], [2.4, 1.8, 2.35], [2.0, 1.7, 3.1], [1.6, 1.55, 3.8], [1.15, 1.4, 4.45], [0.7, 1.2, 5.05]]
+      : [[2.7, 2.0, 1.6], [2.3, 1.9, 2.45], [1.92, 1.8, 3.25], [1.52, 1.65, 4.0], [1.12, 1.5, 4.7], [0.7, 1.3, 5.35]];
     if (st.shape === 'round') {
       [[2.3, 2.2], [1.75, 3.9], [1.2, 5.2]].forEach(([r, y], i) => {
         const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mat(st.tiers[2 - i] || st.tiers[0]));
@@ -157,20 +169,26 @@ export class Tree3D {
       this.radiusAt = y => Math.max(.1, 2.6 * (1 - (y - .8) / 5.6));
     } else {
       tierDefs.forEach(([r, h, y], i) => {
-        const seg = st.shape === 'jagged' ? 9 : 14;
-        const g = new THREE.ConeGeometry(r, h, seg, 3);
-        wobble(g, .07);
-        const m = new THREE.Mesh(g, mat(st.tiers[tierDefs.length - 1 - i] || st.tiers[0]));
+        const jag = st.shape === 'jagged';
+        const seg = jag ? 13 : 20;
+        const g = branchCone(r, h, seg, jag);
+        const base = new THREE.Color(st.tiers[Math.min(st.tiers.length - 1, Math.floor((tierDefs.length - 1 - i) / tierDefs.length * st.tiers.length))] || st.tiers[0]);
+        tintVertices(g, base, h);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .9, side: THREE.DoubleSide }));
         m.position.y = y;
-        this.addPart(m, i);
-        if (st.snow) {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(r * .9, .16, 8, seg * 3), mat('#f7fbff'));
-          ring.scale.z = .7;
-          ring.rotation.x = Math.PI / 2; ring.position.y = y - h / 2 + .08;
-          this.addPart(ring, i);
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(r * .36, h * .34, seg), mat('#f7fbff'));
-          cap.position.y = y + h / 2 - h * .17 + .02;
-          this.addPart(cap, i);
+        this.addPart(m, Math.floor(i / 2));
+        if (st.snow && i % 2 === 0) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r * .93, .07, 6, seg * 2), mat('#f7fbff'));
+          ring.scale.z = .6;
+          ring.rotation.x = Math.PI / 2; ring.position.y = y - h / 2 + .02;
+          this.addPart(ring, Math.floor(i / 2));
+        }
+        if (st.snow && i === tierDefs.length - 1) {
+          {
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(r * .42, h * .4, seg), mat('#f7fbff'));
+            cap.position.y = y + h / 2 - h * .2 + .02;
+            this.addPart(cap, Math.floor(i / 2));
+          }
         }
       });
       this.radiusAt = y => {
@@ -216,28 +234,44 @@ export class Tree3D {
 
   addLights(tree, st) {
     const colors = lightColors(tree);
-    const geo = new THREE.SphereGeometry(.075, 8, 6);
+    const geo = new THREE.SphereGeometry(.07, 10, 8);
+    const glowTex = radialTexture('rgba(255,255,255,1)');
     const turns = st.shape === 'spiral' ? 6 : 5;
-    const n = st.shape === 'spiral' ? 120 : 90;
+    const n = st.shape === 'spiral' ? 120 : 84;
     const pts = [];
     for (let i = 0; i < n; i++) {
       const t = i / n;
-      const y = 5.9 - t * 5.0;
+      const y = 5.85 - t * 4.95;
       const a = t * Math.PI * 2 * turns;
-      const r = this.radiusAt(y) + .06;
+      const r = this.radiusAt(y) + .05;
       const p = new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r);
       pts.push(p);
-      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i % colors.length] }));
+      const col = new THREE.Color(colors[i % colors.length]);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col }));
       m.position.copy(p);
-      m.userData.phase = Math.random() * Math.PI * 2;
-      m.userData.base = new THREE.Color(colors[i % colors.length]);
+      // 燈泡旁邊的光暈（加法混色）
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55 }));
+      glow.scale.setScalar(.55);
+      m.add(glow);
+      m.userData = { phase: Math.random() * Math.PI * 2, base: col.clone(), glow };
       this.lights.push(m);
       this.root.add(m);
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, n * 2, st.shape === 'spiral' ? .035 : .015, 4, false),
-      new THREE.MeshBasicMaterial({ color: '#f6e7b8', transparent: true, opacity: .7 }));
-    this.root.add(wire);
+    this.root.add(new THREE.Mesh(new THREE.TubeGeometry(curve, n * 2, st.shape === 'spiral' ? .035 : .014, 4, false),
+      new THREE.MeshBasicMaterial({ color: '#2f2a22', transparent: true, opacity: .6 })));
+    // 金色彩帶：反方向繞，跟燈串交錯
+    if (st.shape !== 'spiral') {
+      const tp = [];
+      for (let i = 0; i <= 120; i++) {
+        const t = i / 120, y = 5.6 - t * 4.7, a = -t * Math.PI * 2 * 3.5 + 1;
+        const r = this.radiusAt(y) + .08;
+        tp.push(new THREE.Vector3(Math.sin(a) * r, y + Math.sin(t * 40) * .04, Math.cos(a) * r));
+      }
+      const tinsel = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tp), 360, .055, 6, false),
+        new THREE.MeshStandardMaterial({ color: tree.treeStyle === 'gold' ? '#c0392b' : '#f0c75e', emissive: tree.treeStyle === 'gold' ? '#3a0a0a' : '#5a3f08', metalness: .35, roughness: .35, flatShading: true }));
+      this.root.add(tinsel);
+    }
   }
 
   async addOrnaments(items, tree) {
@@ -248,10 +282,11 @@ export class Tree3D {
     list.forEach((it, i) => {
       // 由下往上、黃金角分佈；第一顆放在正面
       const t = list.length > 1 ? i / Math.max(list.length - 1, 12) : 0;
-      const y = 1.35 + (1 - t) * 0 + t * 4.0;
+      const y = 1.4 + t * 4.2;
       const a = i * golden;
-      const r = this.radiusAt(y) + .32;
+      const r = this.radiusAt(y) + .45;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(it.ornament), transparent: true, depthWrite: false }));
+      sp.renderOrder = 10;
       sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
       sp.scale.setScalar(1.1);
       sp.userData = { id: it.id, baseY: y, phase: i * .9, i };
@@ -259,9 +294,9 @@ export class Tree3D {
       this.root.add(sp);
     });
     const top = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(tree.topper), transparent: true, depthWrite: false }));
-    top.position.set(0, 6.45, 0);
+    top.position.set(0, 6.6, 0);
     top.scale.setScalar(1.5);
-    top.userData = { baseY: 6.45, phase: 0, topper: true };
+    top.userData = { baseY: 6.6, phase: 0, topper: true };
     this.sprites.push(top);
     this.root.add(top);
   }
@@ -333,8 +368,17 @@ export class Tree3D {
     const shakeK = this.shakeAt ? Math.max(0, 1 - (now - this.shakeAt) / 1200) : 0;
     this.root.rotation.z = Math.sin(now / 60) * .03 * shakeK;
 
+    // 吊飾是平面貼圖，貼著圓錐時會被樹身切掉一半：
+    // 朝向鏡頭的那一半直接畫在樹上面，背面的才讓樹擋住
+    const camDir = new THREE.Vector2(this.camera.position.x, this.camera.position.z).normalize();
     this.sprites.forEach(s => {
       const u = s.userData;
+      if (!u.topper) {
+        const d = new THREE.Vector2(s.position.x, s.position.z).normalize().dot(camDir);
+        const front = d > -.15;
+        if (s.material.depthTest === front) { s.material.depthTest = !front; s.material.needsUpdate = true; }
+        s.material.opacity = front ? 1 : .92;
+      }
       let y = u.baseY + Math.sin(t * 1.6 + u.phase) * .05;
       const appear = clamp01((g - .7 - (u.i || 0) * .03) / .5);
       if (u.dropAt) {
@@ -349,7 +393,8 @@ export class Tree3D {
 
     this.lights.forEach(l => {
       const k = .55 + .45 * Math.sin(t * 2.2 + l.userData.phase);
-      l.material.color.copy(l.userData.base).multiplyScalar(.5 + k * .9);
+      l.material.color.copy(l.userData.base).multiplyScalar(.6 + k * .7);
+      l.userData.glow.material.opacity = .25 + k * .5;
     });
     this.glow.intensity = 2 + Math.sin(t * 1.3) * .5;
 
@@ -408,6 +453,51 @@ function wobble(geo, amt) {
     }
   }
   geo.computeVertexNormals();
+}
+
+/** 下緣往下垂、呈波浪的枝葉圓錐。 */
+function branchCone(r, h, seg, jag) {
+  const g = new THREE.ConeGeometry(r, h, seg, 3, true);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const a = Math.atan2(z, x);
+    const k = (h / 2 - y) / h;                        // 0 = 頂端、1 = 下緣
+    let rr = 1 + (Math.random() - .5) * .07 * k;
+    let dy = 0;
+    if (y <= -h / 2 + 1e-4) {                        // 下緣：一瓣一瓣往下垂
+      const wave = jag ? Math.abs(Math.sin(a * seg / 2)) : (1 + Math.cos(a * seg)) / 2;
+      dy = -.16 - wave * .16;
+      rr *= 1.02 + wave * .04;
+    }
+    p.setXYZ(i, x * rr, y + dy, z * rr);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** 頂端亮、下緣暗、左右略有色差，讓平面著色也有層次。 */
+function tintVertices(g, base, h) {
+  const p = g.attributes.position, cols = new Float32Array(p.count * 3), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const k = (h / 2 - p.getY(i)) / h;
+    c.copy(base).offsetHSL((Math.random() - .5) * .02, 0, .08 - k * .16 + (Math.random() - .5) * .05);
+    cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+}
+
+const _radial = new Map();
+function radialTexture(color) {
+  if (_radial.has(color)) return _radial.get(color);
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, color); g.addColorStop(1, color.replace(/[\d.]+\)$/, '0)'));
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  _radial.set(color, t);
+  return t;
 }
 
 let _flake;

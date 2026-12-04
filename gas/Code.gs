@@ -32,17 +32,21 @@ var SONGS = ['none', 'jingle', 'wish', 'silent', 'deck', 'joy'];
 var ACCESSORIES = ['gift', 'letter', 'sock', 'candy', 'ball', 'bell', 'star', 'heart', 'wreath', 'snowman',
   'ginger', 'cocoa', 'mitten', 'cookie', 'flake', 'pine'];
 
+var XMAS_CHARS = ['xmas_sasa_ball', 'xmas_sasa_gift', 'xmas_sasa_star', 'xmas_mimi', 'xmas_guadi', 'xmas_hulu', 'xmas_hulu_elf',
+  'xmas_shaishai', 'xmas_gaga', 'xmas_gaga_gift', 'xmas_shishi'];
+var CHAR_STICKERS = ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
+  'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
+  'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'];
+
 var THEMES = {
   classic: {
-    ornaments: ACCESSORIES,
-    toppers: ['star', 'bow', 'flake', 'bell'],
+    ornaments: ACCESSORIES.concat(XMAS_CHARS, CHAR_STICKERS),
+    toppers: ['star', 'bow', 'flake', 'bell', 'xmas_sasa_star', 'xmas_hulu', 'sasa_hero'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
   },
   chinchilla: {
-    ornaments: ['xmas_sasa_ball', 'xmas_sasa_gift', 'xmas_sasa_star', 'xmas_mimi', 'xmas_guadi', 'xmas_hulu', 'xmas_hulu_elf', 'xmas_shaishai', 'xmas_gaga', 'xmas_gaga_gift', 'xmas_shishi'].concat(['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
-                'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
-                'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi']).concat(ACCESSORIES),
+    ornaments: XMAS_CHARS.concat(ACCESSORIES, CHAR_STICKERS),
     toppers: ['xmas_sasa_star', 'sasa_hero', 'xmas_hulu', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS

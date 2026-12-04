@@ -232,19 +232,22 @@ function reportFlow(id, parent) {
 
 $('#addBtn').addEventListener('click', () => {
   const T = THEMES[S.tree.theme] || THEMES.classic;
-  const xmas = T.ornaments.filter(k => XMAS_CHARS.includes(k));
-  const chars = T.ornaments.filter(k => CHAR_ASSETS[k] && !XMAS_CHARS.includes(k));
-  const acc = T.ornaments.filter(k => !CHAR_ASSETS[k]);
-  const groups = [{ label: '聖誕版', keys: xmas }, { label: '沙沙與朋友', keys: chars }, { label: '小配件', keys: acc }].filter(g => g.keys.length);
-  let chosen = groups[0].keys[0];
+  // 全部混在一起（依主題排序），上方的篩選只是方便找
+  const groups = [
+    { label: '全部', keys: T.ornaments },
+    { label: '聖誕版', keys: T.ornaments.filter(k => XMAS_CHARS.includes(k)) },
+    { label: '角色', keys: T.ornaments.filter(k => CHAR_ASSETS[k] && !XMAS_CHARS.includes(k)) },
+    { label: '小配件', keys: T.ornaments.filter(k => !CHAR_ASSETS[k]) }
+  ];
+  let chosen = T.ornaments[0];
   let rel = 'friend', tone = 'warm';
   const m = modal(`
     <h2>掛一顆祝福給「${esc(S.tree.name)}」</h2>
     <h3>選一顆吊飾</h3>
-    ${groups.length > 1 ? `<div class="seg tabs" role="tablist">${groups.map((g, i) => `<label><input type="radio" name="og" value="${i}" ${i ? '' : 'checked'}>${g.label}</label>`).join('')}</div>` : ''}
-    ${groups.map((g, gi) => `<div class="orn-grid" data-g="${gi}" ${gi ? 'hidden' : ''}>${g.keys.map((k, i) => `
-      <button type="button" class="orn-pick${gi === 0 && i === 0 ? ' on' : ''}" data-k="${k}" aria-pressed="${gi === 0 && i === 0}">${ornamentSvg(k, 58)}<span>${ornLabel(k)}</span></button>`).join('')}
-    </div>`).join('')}
+    <div class="seg tabs" role="tablist">${groups.map((g, i) => `<label><input type="radio" name="og" value="${i}" ${i ? '' : 'checked'}>${g.label}</label>`).join('')}</div>
+    <div class="orn-grid">${T.ornaments.map((k, i) => `
+      <button type="button" class="orn-pick${i ? '' : ' on'}" data-k="${k}" aria-pressed="${i === 0}">${ornamentSvg(k, 58)}<span>${ornLabel(k)}</span></button>`).join('')}
+    </div>
     <h3>寫下祝福</h3>
     <div class="tpl-bar">
       <select id="tplRel" aria-label="你們的關係">${Object.entries(RELATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -262,7 +265,8 @@ $('#addBtn').addEventListener('click', () => {
   const getTs = mountTurnstile($('#addTs', m.el), CONFIG.TURNSTILE_SITEKEY);
   m.el.addEventListener('change', e => {
     if (e.target.name !== 'og') return;
-    $$('.orn-grid', m.el).forEach(g => { g.hidden = g.dataset.g !== e.target.value; });
+    const keep = new Set(groups[Number(e.target.value)].keys);
+    $$('.orn-pick', m.el).forEach(b => { b.hidden = !keep.has(b.dataset.k); });
   });
   const ta = $('#msg', m.el);
   ta.addEventListener('input', () => { $('#cnt', m.el).textContent = Array.from(ta.value).length; });
