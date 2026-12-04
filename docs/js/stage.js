@@ -1,5 +1,7 @@
 // 舞台：背景場景 + 2D 或 3D 的樹 + 雪。建樹頁的預覽和樹頁共用。
 import { renderBackdrop, renderScene, snowLevel, PER_PAGE, isDarkBg } from './art.js';
+
+export const PER_PAGE_3D = 40;
 import { Snow } from './snow.js';
 import { safeGet, safeSet } from './api.js';
 
@@ -39,7 +41,10 @@ export class Stage {
     });
   }
 
-  get pages() { return Math.max(1, Math.ceil(this.items.length / PER_PAGE)); }
+  /** 一頁掛幾顆：2D 20 顆；3D 樹比較大、可以轉，一頁 40 顆。 */
+  get pageSize() { return this.mode === '3d' ? PER_PAGE_3D : PER_PAGE; }
+  get pages() { return Math.max(1, Math.ceil(this.items.length / this.pageSize)); }
+  pageItems() { return this.items.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize); }
 
   /** 換樹或換吊飾。grow=true 時播放長樹動畫。 */
   async set(tree, items = [], { grow = false } = {}) {
@@ -50,7 +55,7 @@ export class Stage {
     if (bgChanged) this.bgEl.innerHTML = renderBackdrop(tree.background);
     this.el.dataset.dark = isDarkBg(tree.background) ? '1' : '0';
     this.render2d(grow);
-    if (this.mode === '3d') await this.t3d.setTree(tree, items, { grow });
+    if (this.mode === '3d') await this.t3d.setTree(tree, this.pageItems(), { grow });
     this.snow.setLevel(this.mode === '3d' ? 'off' : snowLevel(tree));
     this.o.onPage && this.o.onPage(this.page, this.pages);
   }
@@ -58,11 +63,17 @@ export class Stage {
   render2d(grow) {
     if (!this.tree) return;
     const slice = this.items.slice(this.page * PER_PAGE, (this.page + 1) * PER_PAGE);
+    if (this.mode === '3d') return;
     this.el2d.innerHTML = renderScene(this.tree, slice, { interactive: this.o.interactive, showNames: this.o.showNames, grow });
   }
 
   go(delta) {
     this.page = (this.page + delta + this.pages) % this.pages;
+    if (this.mode === '3d') {
+      this.t3d.setTree(this.tree, this.pageItems(), { grow: true });
+      this.o.onPage && this.o.onPage(this.page, this.pages);
+      return;
+    }
     this.render2d(false);
     this.el2d.firstElementChild.classList.add(delta > 0 ? 'slide-l' : 'slide-r');
     this.o.onPage && this.o.onPage(this.page, this.pages);
@@ -72,7 +83,15 @@ export class Stage {
   drop(id) {
     const idx = this.items.findIndex(i => i.id === id);
     if (idx < 0) return;
-    if (this.mode === '3d') { this.t3d.dropIn(id); return; }
+    if (this.mode === '3d') {
+      const pg = Math.floor(idx / PER_PAGE_3D);
+      if (pg !== this.page) {
+        this.page = pg;
+        this.t3d.setTree(this.tree, this.pageItems(), { grow: false }).then(() => this.t3d.dropIn(id));
+        this.o.onPage && this.o.onPage(this.page, this.pages);
+      } else this.t3d.dropIn(id);
+      return;
+    }
     this.page = Math.floor(idx / PER_PAGE);
     this.render2d(false);
     this.o.onPage && this.o.onPage(this.page, this.pages);
@@ -97,12 +116,14 @@ export class Stage {
       this.el3d.hidden = false;
       if (!this.t3d) this.t3d = new m.Tree3D(this.el3d, { onPick: id => this.o.onPick && this.o.onPick(id), topInset: this.o.topInset || 0, bottomInset: this.o.bottomInset || 0 });
       this.mode = '3d';
+      this.page = 0;
       this.el.classList.add('is-3d');
       this.el2d.hidden = true;
-      if (this.tree) await this.t3d.setTree(this.tree, this.items, { grow: true });
+      if (this.tree) await this.t3d.setTree(this.tree, this.pageItems(), { grow: true });
       this.snow.setLevel('off');
     } else {
       this.mode = '2d';
+      this.page = 0;
       this.el.classList.remove('is-3d');
       this.el2d.hidden = false;
       this.el3d.hidden = true;

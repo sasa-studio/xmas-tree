@@ -40,7 +40,7 @@ function renderOptions() {
 
   $('#treePicker').innerHTML = T.trees.map(v => `
     <label class="opt tree"><input type="radio" name="treeStyle" value="${v}" ${state.treeStyle === v ? 'checked' : ''}>
-      <span class="thumb">${renderScene({ theme: state.theme, treeStyle: v, topper: 'star', background: 'night' }, [], { still: true })}</span>${LABELS[v]}</label>`).join('');
+      <span class="thumb"><img src="assets/trees/${v}.webp" alt="" loading="lazy" decoding="async"></span>${LABELS[v]}</label>`).join('');
 
   $('#bgPicker').innerHTML = T.backgrounds.map(v => `
     <label class="opt"><input type="radio" name="background" value="${v}" ${state.background === v ? 'checked' : ''}>

@@ -123,7 +123,7 @@ export class Tree3D {
   }
 
   /** 重建整棵樹。items：[{id, ornament}] */
-  async setTree(tree, items = [], { grow = true } = {}) {
+  async setTree(tree, items = [], { grow = true, bare = false } = {}) {
     this.tree = tree;
     this.clear();
     const st = treeStyle(tree);
@@ -132,7 +132,7 @@ export class Tree3D {
     const mat = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .85 });
 
     // 地面：雪地上堆一圈邊緣淡出的雪，融進背景插畫；木地板、石板只留影子
-    if (!bg.floor) {
+    if (!bg.floor && !bare) {
       const mound = new THREE.Mesh(new THREE.CircleGeometry(5.6, 48), new THREE.MeshBasicMaterial({ map: radialTexture(rgba(bg.ground, .95), .55), transparent: true, depthWrite: false }));
       mound.rotation.x = -Math.PI / 2; mound.position.y = .005;
       this.root.add(mound);
@@ -211,7 +211,7 @@ export class Tree3D {
 
     this.addLights(tree, st);
     await this.addOrnaments(items, tree);
-    await this.addTrainAndFriends(cc);
+    if (!bare) await this.addTrainAndFriends(cc);
     this.setSnow(snowLevel(tree));
 
     // 長樹動畫
@@ -317,7 +317,7 @@ export class Tree3D {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: texCache.get(it.ornament), transparent: true, depthWrite: false }));
       sp.renderOrder = 10;
       sp.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
-      sp.scale.setScalar(1.1);
+      sp.scale.setScalar(this.ornScale = list.length > 24 ? .95 : 1.1);
       sp.userData = { id: it.id, baseY: y, phase: i * .9, i };
       this.sprites.push(sp);
       this.root.add(sp);
@@ -583,7 +583,7 @@ export class Tree3D {
       }
       s.position.y = y;
       s.material.rotation = Math.sin(t * 1.3 + u.phase) * .04;
-      const sc = (u.topper ? 1.5 : 1.1) * (u.topper ? 1 : easeOutBack(appear));
+      const sc = u.topper ? 1.5 : (this.ornScale || 1.1) * easeOutBack(appear);
       s.scale.setScalar(Math.max(.0001, sc));
     });
 

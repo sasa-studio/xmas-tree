@@ -24,7 +24,7 @@ const stage = window.__stage = new Stage($('#stage'), {
   topInset: 120,
   onPick: id => showOrnament(id),
   onPage: (p, n) => {
-    const show = n > 1 && stage.mode === '2d';
+    const show = n > 1;
     $('#prevPg').hidden = $('#nextPg').hidden = $('#dots').hidden = !show;
     $('#dots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i === p ? 'on' : ''}"></i>`).join('');
   }
@@ -442,7 +442,7 @@ function lookEditor() {
   const cur = { treeStyle: S.tree.treeStyle, topper: S.tree.topper, background: S.tree.background,
                 snow: snowLevel(S.tree), song: (S.tree.custom || {}).song || 'none' };
   const m = modal(`<h2>換裝飾</h2><p class="fine">已經收到的吊飾都會保留，改完馬上會在背景看到。</p>
-    <h3>樹</h3><div class="picker">${T.trees.map(v => `<label class="opt tree"><input type="radio" name="treeStyle" value="${v}" ${cur.treeStyle === v ? 'checked' : ''}><span class="thumb">${renderScene({ theme: S.tree.theme, treeStyle: v, topper: 'star', background: 'night' }, [], { still: true })}</span>${LABELS[v]}</label>`).join('')}</div>
+    <h3>樹</h3><div class="picker">${T.trees.map(v => `<label class="opt tree"><input type="radio" name="treeStyle" value="${v}" ${cur.treeStyle === v ? 'checked' : ''}><span class="thumb"><img src="assets/trees/${v}.webp" alt="" loading="lazy" decoding="async"></span>${LABELS[v]}</label>`).join('')}</div>
     <h3>背景</h3><div class="picker">${T.backgrounds.map(v => `<label class="opt"><input type="radio" name="background" value="${v}" ${cur.background === v ? 'checked' : ''}><span class="thumb">${renderBackdrop(v, { thumb: true, uid: 'e' })}</span>${LABELS[v]}</label>`).join('')}</div>
     <h3>樹頂</h3><div class="picker">${T.toppers.map(v => `<label class="opt icon"><input type="radio" name="topper" value="${v}" ${cur.topper === v ? 'checked' : ''}><span class="thumb">${ornamentSvg(v, 48)}</span>${ornLabel(v)}</label>`).join('')}</div>
     <h3>雪</h3><div class="seg">${SNOW_LEVELS.map(v => `<label><input type="radio" name="snow" value="${v}" ${cur.snow === v ? 'checked' : ''}>${LABELS[v]}</label>`).join('')}</div>
