@@ -50,6 +50,6 @@ export function keywordDesign(text) {
   // 絨鼠主題時，樹頂若不在可選範圍就換成沙沙
   const theme = out.theme || 'classic';
   if (out.topper && THEMES[theme].toppers.indexOf(out.topper) < 0) delete out.topper;
-  if (out.theme === 'chinchilla' && !out.topper) out.topper = 'sasa_hero';
+  if (out.theme === 'chinchilla' && !out.topper) out.topper = 'xmas_sasa_star';
   return out;
 }

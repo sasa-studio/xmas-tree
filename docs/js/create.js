@@ -10,14 +10,14 @@ import { music, SONG_IDS } from './music.js';
 const state = {
   theme: 'chinchilla',
   treeStyle: 'snowy',
-  topper: 'sasa_hero',
+  topper: 'xmas_sasa_star',
   background: 'night',
   custom: { song: 'jingle' }
 };
 
 const SAMPLE = {
   classic: ['ball', 'gift', 'candy', 'bell', 'ginger', 'star', 'sock', 'cocoa', 'flake', 'mitten', 'cookie', 'pine'],
-  chinchilla: ['sasa_hi', 'mimi', 'hulu', 'sasa_love', 'gaga', 'shishi', 'sasa_tea', 'guadi', 'shaishai', 'sasa_congrats', 'sasa_ok', 'sasa_sleep']
+  chinchilla: ['xmas_sasa_ball', 'xmas_mimi', 'letter', 'xmas_hulu', 'gift', 'xmas_gaga', 'xmas_shishi', 'sock', 'xmas_guadi', 'xmas_shaishai', 'candy', 'xmas_sasa_gift']
 };
 
 if (DEMO) { $('#demoBar').hidden = false; document.body.classList.add('demo-on'); }

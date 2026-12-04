@@ -10,6 +10,9 @@ const CC_INK = '#5b3a4a';
 const TREE_KEYS = ['classic', 'snowy', 'pine', 'gold', 'frost', 'sakura', 'pastel', 'round', 'spiral'];
 const BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
 
+// 聖誕版角色貼紙（Gemini 依角色總表產生）
+export const XMAS_CHARS = ['xmas_sasa_ball', 'xmas_sasa_gift', 'xmas_sasa_star', 'xmas_mimi', 'xmas_guadi', 'xmas_hulu', 'xmas_hulu_elf', 'xmas_shaishai', 'xmas_gaga', 'xmas_gaga_gift', 'xmas_shishi'];
+
 // 小配件：兩個主題都能用
 export const ACCESSORIES = ['gift', 'letter', 'sock', 'candy', 'ball', 'bell', 'star', 'heart', 'wreath', 'snowman',
   'ginger', 'cocoa', 'mitten', 'cookie', 'flake', 'pine'];
@@ -24,10 +27,10 @@ export const THEMES = {
   },
   chinchilla: {
     label: '沙沙與朋友們',
-    ornaments: ['sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
+    ornaments: [...XMAS_CHARS, 'sasa_hi', 'sasa_love', 'sasa_great', 'sasa_congrats', 'sasa_ok', 'sasa_tea', 'sasa_think', 'sasa_wow',
                 'sasa_huh', 'sasa_hungry', 'sasa_sleep', 'sasa_work', 'sasa_game', 'sasa_cry', 'sasa_angry', 'sasa_bye',
                 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', ...ACCESSORIES],
-    toppers: ['sasa_hero', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
+    toppers: ['xmas_sasa_star', 'sasa_hero', 'xmas_hulu', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi', 'star', 'bow'],
     trees: TREE_KEYS,
     backgrounds: BG_KEYS
   }
@@ -37,7 +40,7 @@ export const THEMES = {
 export const CHAR_ASSETS = {};
 ['hi', 'great', 'wow', 'love', 'cry', 'angry', 'think', 'ok', 'sleep', 'hungry', 'huh', 'congrats', 'work', 'game', 'tea', 'bye', 'hero']
   .forEach(p => { CHAR_ASSETS['sasa_' + p] = 'assets/chars/sasa_' + p + '.webp'; });
-['mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'].forEach(k => { CHAR_ASSETS[k] = 'assets/chars/' + k + '.webp'; });
+['mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'].concat(XMAS_CHARS).forEach(k => { CHAR_ASSETS[k] = 'assets/chars/' + k + '.webp'; });
 
 /** 吊飾的圖檔網址（config 覆蓋 > 自家角色），沒有就回傳 null（用 SVG 畫）。 */
 export function assetUrl(key) {
@@ -55,6 +58,7 @@ export const ORN_LABELS = {
   sasa_angry: '生氣沙沙', sasa_think: '想想沙沙', sasa_ok: '好的沙沙', sasa_sleep: '想睡沙沙', sasa_hungry: '餓了沙沙',
   sasa_huh: '蛤？沙沙', sasa_congrats: '恭喜沙沙', sasa_work: '工作沙沙', sasa_game: '打電動沙沙', sasa_tea: '喝茶沙沙',
   sasa_bye: '掰掰沙沙', sasa_hero: '沙沙',
+  xmas_sasa_ball: '聖誕帽沙沙', xmas_sasa_gift: '禮物盒沙沙', xmas_sasa_star: '摘星星沙沙', xmas_mimi: '圍巾米米', xmas_guadi: '麋鹿呱滴', xmas_hulu: '聖誕老公公呼嚕', xmas_hulu_elf: '小精靈呼嚕', xmas_shaishai: '鈴鐺曬曬', xmas_gaga: '聖誕帽嘎嘎', xmas_gaga_gift: '送禮嘎嘎', xmas_shishi: '熱可可石石',
   mimi: '米米', guadi: '呱滴', shaishai: '曬曬', hulu: '呼嚕', gaga: '嘎嘎', shishi: '石石',
   bow: '蝴蝶結',
 };

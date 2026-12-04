@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
+import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, XMAS_CHARS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
 import { RELATIONS, TONES, randomTemplate } from './templates.js';
 import { $, $$, toast, modal, copyText, countdownText, fmtDate, busy, mountTurnstile } from './ui.js';
@@ -232,9 +232,10 @@ function reportFlow(id, parent) {
 
 $('#addBtn').addEventListener('click', () => {
   const T = THEMES[S.tree.theme] || THEMES.classic;
-  const chars = T.ornaments.filter(k => CHAR_ASSETS[k]);
+  const xmas = T.ornaments.filter(k => XMAS_CHARS.includes(k));
+  const chars = T.ornaments.filter(k => CHAR_ASSETS[k] && !XMAS_CHARS.includes(k));
   const acc = T.ornaments.filter(k => !CHAR_ASSETS[k]);
-  const groups = chars.length ? [{ label: '沙沙與朋友', keys: chars }, { label: '小配件', keys: acc }] : [{ label: '小配件', keys: acc }];
+  const groups = [{ label: '聖誕版', keys: xmas }, { label: '沙沙與朋友', keys: chars }, { label: '小配件', keys: acc }].filter(g => g.keys.length);
   let chosen = groups[0].keys[0];
   let rel = 'friend', tone = 'warm';
   const m = modal(`
