@@ -44,7 +44,7 @@ function renderOptions() {
 
   $('#bgPicker').innerHTML = T.backgrounds.map(v => `
     <label class="opt"><input type="radio" name="background" value="${v}" ${state.background === v ? 'checked' : ''}>
-      <span class="thumb">${renderBackdrop(v, { still: true, uid: 't' })}</span>${LABELS[v]}</label>`).join('');
+      <span class="thumb">${renderBackdrop(v, { thumb: true, uid: 't' })}</span>${LABELS[v]}</label>`).join('');
 
   $('#topPicker').innerHTML = T.toppers.map(v => `
     <label class="opt icon"><input type="radio" name="topper" value="${v}" ${state.topper === v ? 'checked' : ''}>

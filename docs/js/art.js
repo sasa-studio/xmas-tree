@@ -8,7 +8,7 @@ const CC_INK = '#5b3a4a';
 // ─────────────────────────────── 選項 ───────────────────────────────
 
 const TREE_KEYS = ['classic', 'snowy', 'pine', 'gold', 'frost', 'sakura', 'pastel', 'round', 'spiral'];
-const BG_KEYS = ['night', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
+const BG_KEYS = ['night', 'village', 'castle', 'forest', 'mountain', 'aurora', 'city', 'room', 'sunset', 'blizzard', 'candy'];
 
 // 聖誕版角色貼紙（Gemini 依角色總表產生）
 export const XMAS_CHARS = ['xmas_sasa_ball', 'xmas_sasa_gift', 'xmas_sasa_star', 'xmas_mimi', 'xmas_guadi', 'xmas_hulu', 'xmas_hulu_elf', 'xmas_shaishai', 'xmas_gaga', 'xmas_gaga_gift', 'xmas_shishi'];
@@ -72,24 +72,32 @@ export const LABELS = {
   classic: '經典綠', snowy: '白雪覆蓋', pine: '森林松針', gold: '香檳金', frost: '冰晶藍', sakura: '櫻花粉',
   pastel: '薄荷糖', round: '棉花糖', spiral: '螺旋燈',
   night: '星空雪夜', forest: '雪松林', mountain: '雪山日出', aurora: '極光', city: '城市夜景',
-  room: '暖暖客廳', sunset: '黃昏雪原', blizzard: '暴風雪', candy: '糖果樂園',
+  room: '木屋壁爐', sunset: '黃昏雪原', blizzard: '風雪小屋', candy: '糖果雪國', castle: '雪夜城堡', village: '聖誕市集',
   off: '不下雪', light: '小雪', normal: '下雪', heavy: '大雪',
   none: '不放音樂', jingle: 'Jingle Bells', wish: 'We Wish You a Merry Christmas', silent: 'Silent Night',
   deck: 'Deck the Halls', joy: 'Joy to the World'
 };
 
-/** 背景：天空漸層、地面色、預設雪量、是不是深色。 */
+/** 背景：插畫（Gemini 繪製）、載入前的底色、地面、預設雪量、是不是深色。
+ *  floor：地面不是雪（木地板、石板）時，樹下就不堆雪，只留影子。 */
 export const BACKGROUNDS = {
   night:    { sky: ['#0b1a3a', '#1c3164', '#36508a'], ground: '#eef3fb', shade: '#cdd8ec', snow: 'normal', dark: true },
-  forest:   { sky: ['#17323f', '#35596b', '#7d9fb0'], ground: '#f1f6f8', shade: '#cfdde4', snow: 'normal', dark: true },
-  mountain: { sky: ['#f4b59a', '#f0cdb8', '#a9c3e3'], ground: '#f6f8fc', shade: '#d6e0ef', snow: 'light', dark: false },
-  aurora:   { sky: ['#061428', '#0b3444', '#28305e'], ground: '#e6f3f1', shade: '#c3dcd8', snow: 'light', dark: true },
-  city:     { sky: ['#160f36', '#2e2462', '#5a4690'], ground: '#ebe8f5', shade: '#c9c3e0', snow: 'normal', dark: true },
-  room:     { sky: ['#f6e2c5', '#efcfa5', '#e0b588'], ground: '#b97f55', shade: '#9b6844', snow: 'off', dark: false },
-  sunset:   { sky: ['#ff9f8f', '#ffc9c0', '#c8d3ea'], ground: '#fbf5f8', shade: '#e4d7e4', snow: 'light', dark: false },
-  blizzard: { sky: ['#6c8197', '#9fb1c2', '#d5dee6'], ground: '#f4f7fa', shade: '#d8e0e8', snow: 'blizzard', dark: false },
-  candy:    { sky: ['#ffd3e6', '#ffe9f2', '#cdeffd'], ground: '#ffffff', shade: '#f3d9e6', snow: 'light', dark: false }
+  village:  { sky: ['#0e1630', '#1b2645', '#5a4636'], ground: '#e9e4dc', shade: '#8f7a68', snow: 'light', dark: true, floor: true },
+  castle:   { sky: ['#0c1a38', '#22406e', '#8fa6c8'], ground: '#eaf1fb', shade: '#b9c9e0', snow: 'normal', dark: true },
+  forest:   { sky: ['#5a5560', '#8c8a93', '#d9dde4'], ground: '#f1f4f8', shade: '#cfd8e2', snow: 'normal', dark: true },
+  mountain: { sky: ['#b8c6d6', '#e8dccd', '#f3ece6'], ground: '#f6f2ef', shade: '#ddd4d3', snow: 'light', dark: false },
+  aurora:   { sky: ['#061428', '#0b3444', '#28305e'], ground: '#e6f3f1', shade: '#a9c2cc', snow: 'light', dark: true },
+  city:     { sky: ['#160f36', '#2e2462', '#5a4690'], ground: '#efe9f4', shade: '#c6bcd8', snow: 'normal', dark: true },
+  room:     { sky: ['#3e2518', '#6b4128', '#8a5a36'], ground: '#b97f55', shade: '#6b4128', snow: 'off', dark: true, floor: true },
+  sunset:   { sky: ['#8a6fb0', '#e48f8a', '#f6c89a'], ground: '#f7e3e2', shade: '#c9a5bf', snow: 'light', dark: true },
+  blizzard: { sky: ['#8ea2b2', '#b8c6d0', '#e9eef2'], ground: '#f4f7fa', shade: '#d3dce4', snow: 'blizzard', dark: false },
+  candy:    { sky: ['#a48eaa', '#e9c9d9', '#f6e9f1'], ground: '#fbf2f7', shade: '#e6cfe0', snow: 'light', dark: false }
 };
+/** 背景插畫的網址（thumb = 選單用的小圖）。 */
+export function bgImage(key, thumb) {
+  const k = BACKGROUNDS[key] ? key : 'night';
+  return `assets/bg/${k}${thumb ? '_s' : ''}.webp`;
+}
 
 const TREE_STYLES = {
   classic: { shape: 'tiered', tiers: ['#2f8a57', '#2a7a4d', '#236a42'], trunk: '#8a5a3b' },
@@ -160,6 +168,11 @@ export function renderBackdrop(key, opt = {}) {
       <stop offset="0" stop-color="${b.sky[0]}"/><stop offset=".6" stop-color="${b.sky[1]}"/><stop offset="1" stop-color="${b.sky[2]}"/>
     </linearGradient></defs>
     <rect width="800" height="1000" fill="url(#${id})"/>`;
+  // 插畫是正方形：高度撐滿 1000，左右各裁掉 100，地平線落在畫面中下方
+  if (!opt.vector) {
+    // 橫的螢幕改成置中裁切，才看得到地平線
+    return s.replace('xMidYMax slice', 'xMidYMid slice') + `<image href="${bgImage(key, opt.thumb)}" x="-100" y="0" width="1000" height="1000" preserveAspectRatio="xMidYMax slice"/></svg>`;
+  }
   const rnd = seeded(key.length * 97 + key.charCodeAt(0));
   const stars = (n, h, op = 1) => {
     let o = '';
@@ -298,13 +311,18 @@ export function renderScene(tree, items = [], opt = {}) {
     <defs>${grads}
       <radialGradient id="${u}halo"><stop offset="0" stop-color="#ffe7a8" stop-opacity="${dark ? .38 : .22}"/><stop offset="1" stop-color="#ffe7a8" stop-opacity="0"/></radialGradient>
       <radialGradient id="${u}glow"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".35" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-      <radialGradient id="${u}shadow"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}shadow"><stop offset="0" stop-color="#000" stop-opacity="${bg.floor ? .42 : .26}"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}mound"><stop offset="0" stop-color="${bg.ground}"/><stop offset=".62" stop-color="${bg.ground}" stop-opacity=".92"/><stop offset="1" stop-color="${bg.shade}" stop-opacity="0"/></radialGradient>
+      <radialGradient id="${u}moundHi"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     </defs>`;
   // 樹後面的暖光
   svg += `<ellipse cx="200" cy="290" rx="230" ry="250" fill="url(#${u}halo)"/>`;
-  svg += `<ellipse cx="200" cy="494" rx="210" ry="40" fill="${bg.shade}"/>`;
-  svg += `<ellipse cx="200" cy="488" rx="196" ry="33" fill="${bg.ground}"/>`;
-  svg += `<ellipse cx="200" cy="482" rx="170" ry="20" fill="url(#${u}shadow)"/>`;
+  // 地面：雪地上堆一圈柔軟的雪，邊緣淡出、融進背景插畫；木地板、石板只留影子
+  if (!bg.floor) {
+    svg += `<ellipse cx="200" cy="490" rx="236" ry="44" fill="url(#${u}mound)"/>`;
+    svg += `<ellipse cx="200" cy="484" rx="150" ry="22" fill="url(#${u}moundHi)"/>`;
+  }
+  svg += `<ellipse cx="200" cy="486" rx="190" ry="26" fill="url(#${u}shadow)"/>`;
   // 樹裙
   const skirt = cc ? ['#e06b8b', '#fff'] : ['#c8364a', '#fff'];
   svg += `<path d="M110 476 Q200 446 290 476 Q296 492 280 496 Q200 510 120 496 Q104 492 110 476Z" fill="${skirt[0]}"/>

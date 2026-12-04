@@ -1,5 +1,5 @@
 // 分享：連結、LINE、系統分享、下載 IG 圖卡（1080×1350）。
-import { renderScene, renderBackdrop, snowLevel, isDarkBg } from './art.js';
+import { renderScene, renderBackdrop, snowLevel, isDarkBg, bgImage, PER_PAGE } from './art.js';
 import { CONFIG } from './config.js';
 import { copyText, toast } from './ui.js';
 
@@ -37,9 +37,15 @@ export async function downloadCard(o) {
   const ctx = c.getContext('2d');
   const dark = isDarkBg(o.tree.background);
 
-  // 背景場景（800×1000 跟圖卡 1080×1350 比例相同）
-  const bgImg = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderBackdrop(o.tree.background, { still: true, uid: 'c' })));
-  ctx.drawImage(bgImg, 0, 0, W, H);
+  // 背景插畫：正方形，高度撐滿、左右置中裁切
+  try {
+    const bgImg = await loadImage(bgImage(o.tree.background));
+    const k = H / bgImg.naturalHeight, bw = bgImg.naturalWidth * k;
+    ctx.drawImage(bgImg, (W - bw) / 2, 0, bw, H);
+  } catch (e) {
+    const bgImg = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(renderBackdrop(o.tree.background, { still: true, vector: true, uid: 'c' })));
+    ctx.drawImage(bgImg, 0, 0, W, H);
+  }
   if (snowLevel(o.tree) !== 'off') {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -67,12 +73,17 @@ export async function downloadCard(o) {
   ctx.fillText(isRecap ? `${o.tree.name} · 收到 ${o.tree.count} 份祝福`
                        : `已收到 ${o.tree.count} 份祝福 · 12/25 開箱`, W / 2, 166);
 
-  // 樹
+  // 樹：優先用 3D 拍一張，不支援 WebGL 時退回 2D
   const treeW = isRecap ? 520 : 600;
   const treeH = treeW * 520 / 400;
-  const svg = await inlineAssets(renderScene(o.tree, o.items, { still: true, showNames: false }));
-  const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
-  ctx.drawImage(img, (W - treeW) / 2, 196, treeW, treeH);
+  const shot = await snapshot3D(o.tree, o.items, W, Math.round(treeH + 40)).catch(e => { console.warn('3D 圖卡失敗', e); return null; });
+  if (shot) {
+    ctx.drawImage(shot, 0, 136, W, Math.round(treeH + 40));
+  } else {
+    const svg = await inlineAssets(renderScene(o.tree, o.items.slice(0, PER_PAGE), { still: true, showNames: false }));
+    const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
+    ctx.drawImage(img, (W - treeW) / 2, 196, treeW, treeH);
+  }
 
   if (isRecap) {
     // 回顧卡片
@@ -127,6 +138,34 @@ export async function downloadCard(o) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast('圖卡已下載，可以分享到 IG 囉');
+}
+
+/** 在畫面外開一個 3D 場景，拍一張透明背景的樹（含小火車和小動物），回傳 canvas。 */
+async function snapshot3D(tree, items, w, h) {
+  const m = await import('./scene3d.js');
+  if (!m.webglOk()) return null;
+  const host = document.createElement('div');
+  host.style.cssText = `position:fixed;left:-${w + 50}px;top:0;width:${w}px;height:${h}px;pointer-events:none;`;
+  document.body.appendChild(host);
+  const t3 = new m.Tree3D(host, { capture: true });
+  try {
+    t3.resize();
+    await t3.setTree(tree, items, { grow: false });
+    t3.setSnow('off');
+    // 稍微從上方斜看、轉一點角度，比較有立體感
+    const c = t3.controls.target, d = t3.fitDist * 1.1, a = .35;
+    t3.camera.position.set(c.x + Math.sin(a) * d, c.y + d * .14, c.z + Math.cos(a) * d);
+    t3.camera.lookAt(c);
+    t3.updateCritters(2.7);
+    const src = t3.snapshot();
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(src, 0, 0, w, h);
+    return out;
+  } finally {
+    t3.dispose();
+    host.remove();
+  }
 }
 
 function drawQr(ctx, text, x, y, size) {

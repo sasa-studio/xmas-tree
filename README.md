@@ -108,6 +108,8 @@ Cloudflare 後台 → Turnstile → 新增網站，網域填 `<帳號>.github.io
 
 `docs/assets/chars/` 裡是從 LINE 貼圖上架包和角色總表切出來的去背圖（WebP，每張約 15 KB）。想加聖誕服裝版本，照 `ASSET_PROMPTS.md` 請 Gemini 產圖即可。
 
+`docs/assets/bg/` 是背景插畫，都是半寫實的數位繪畫、正方形、畫面下方 40% 留空給樹站。新增背景時，前端 `art.js` 的 `BG_KEYS`、`BACKGROUNDS`、`LABELS`，和後端 `Code.gs` 的 `BG_KEYS` 要一起加，後端記得重新部署。
+
 要替換某顆吊飾的圖，在 `docs/js/config.js` 的 `ASSET_OVERRIDES` 對應檔名。
 
 `gas/Ai.gs` 最上方的 `MASCOT_PERSONA` 是沙沙的人設，可以依角色設定書調整。
@@ -130,6 +132,7 @@ docs/                 GitHub Pages
   vendor/qrcode.js    QR Code（qrcode-generator, MIT）
   vendor/three/       Three.js r170（MIT）
   assets/chars/       沙沙與朋友們的去背圖
+  assets/bg/          11 張背景插畫（Gemini 繪製，1280×1280 WebP，另有 _s 小圖給選單用）
 gas/
   Code.gs             路由、建樹、掛吊飾、樹主人、限流
   Llm.gs              LLM 閘道（限速、熔斷、WAF 規範、備援）
