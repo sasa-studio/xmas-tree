@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>新年天燈｜沙沙的新年天燈</title>
+  <meta name="description" content="來這盞天燈寫一句新年願望吧！1/1 零點一起升空才會打開。">
+  <meta property="og:title" content="來我的天燈寫一句新年願望 🏮">
+  <meta property="og:description" content="寫一句新年願望給我，1/1 零點天燈升空才打開。">
+  <meta property="og:image" content="assets/lantern/sasa.webp">
+  <meta name="theme-color" content="#151a3a">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="assets/lantern/sasa.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;700;900&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/lantern.css">
+</head>
+<body class="ny ny-view" data-dark="1">
+  <div id="demoBar" class="demo-bar" hidden>
+    示範模式 <label><input type="checkbox" id="demoUnlock"> 假裝已經 1/1 了</label>
+  </div>
+
+  <div class="ny-sky" aria-hidden="true"><div class="ny-bg" id="bg"></div></div>
+  <div class="ny-scene" id="scene" aria-label="天燈">
+    <div class="ny-wishes" id="wishes"></div>
+    <button class="ny-hero-lantern" id="mainLantern" aria-label="主天燈"><img id="mainImg" src="assets/lantern/red.webp" alt=""></button>
+    <img class="ny-buddy-stand" id="buddyImg" src="assets/chars/sasa_hi.webp" alt="">
+  </div>
+
+  <header class="hud hud-top">
+    <div class="title-block">
+      <h1 id="name">載入中</h1>
+      <div class="pills" id="pills"></div>
+      <a class="cta-own" id="ctaOwn" href="newyear.html" hidden>
+        <img src="assets/lantern/sasa.webp" alt="" width="34" height="34">
+        <span><b>你也可以放一盞自己的天燈</b><small>免費、不用註冊，1 分鐘完成</small></span><i aria-hidden="true">→</i>
+      </a>
+    </div>
+  </header>
+
+  <div id="emptyHint" class="empty-hint" hidden>天空還空空的，當第一個放燈的人吧</div>
+
+  <nav class="dock" id="dock" aria-label="操作">
+    <div class="side"><button class="btn" id="shareBtn">分享</button></div>
+    <button class="btn primary" id="addBtn">寫下新年願望</button>
+    <div class="side">
+      <button class="btn" id="mineBtn" hidden>我寫的</button>
+      <button class="btn" id="ownerBtn" hidden>管理</button>
+    </div>
+  </nav>
+
+  <script src="vendor/qrcode.js" defer></script>
+  <script type="module" src="js/lantern.js"></script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>沙沙的新年天燈｜放一盞燈，收集朋友的新年願望</title>
+  <meta name="description" content="免費放一盞線上天燈，分享給朋友寫下新年願望，1/1 零點一起升空開燈。">
+  <meta property="og:title" content="沙沙的新年天燈">
+  <meta property="og:description" content="放一盞天燈，收集朋友的新年願望，1/1 零點一起升空。">
+  <meta property="og:image" content="assets/lantern/sasa.webp">
+  <meta name="theme-color" content="#151a3a">
+  <link rel="icon" href="assets/lantern/sasa.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;700;900&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/lantern.css">
+</head>
+<body class="ny ny-create">
+  <div id="demoBar" class="demo-bar" hidden>示範模式：資料只存在這個瀏覽器，接上後端後才能分享給朋友</div>
+
+  <div class="ny-sky" aria-hidden="true"><div class="ny-bg" id="bg"></div></div>
+
+  <div class="ny-layout">
+    <section class="ny-hero">
+      <h1>放一盞新年天燈<br>收集朋友的願望</h1>
+      <p>朋友在你的天燈旁放一盞小燈、寫下給你的新年願望。<b>1/1 零點</b>，所有天燈一起升空，願望才會打開。</p>
+      <div class="ny-preview" aria-label="天燈預覽">
+        <img class="ny-main" id="pvLantern" src="assets/lantern/red.webp" alt="">
+        <img class="ny-buddy" id="pvBuddy" src="assets/chars/sasa_hi.webp" alt="">
+      </div>
+    </section>
+
+    <main class="ny-panel">
+      <form id="nyForm" autocomplete="off">
+        <div class="step">
+          <span class="step-no">1</span><h2>幫天燈取個名字</h2>
+          <div class="step-body"><input id="name" maxlength="20" placeholder="例如：小安的 2027 天燈" required aria-label="天燈的名字"></div>
+        </div>
+        <div class="step">
+          <span class="step-no">2</span><h2>選一盞燈</h2>
+          <div class="step-body"><div class="ny-picks" id="lanternPick" role="radiogroup" aria-label="天燈款式"></div></div>
+        </div>
+        <div class="step">
+          <span class="step-no">3</span><h2>誰陪你放燈</h2>
+          <div class="step-body"><div class="ny-picks buddies" id="buddyPick" role="radiogroup" aria-label="陪你放燈的朋友"></div></div>
+        </div>
+        <div class="step">
+          <span class="step-no">4</span><h2>在哪裡放</h2>
+          <div class="step-body"><div class="ny-picks scenes" id="scenePick" role="radiogroup" aria-label="放燈的地方"></div></div>
+        </div>
+        <div class="step">
+          <span class="step-no">5</span><h2>放出去</h2>
+          <div class="step-body">
+            <label class="field"><span class="lbl">開燈時寄信提醒我（選填）</span>
+              <input id="email" type="email" maxlength="100" placeholder="you@example.com" autocomplete="email" aria-label="Email">
+            </label>
+            <label class="check"><input type="checkbox" id="emailNews"> 也想收到沙沙跟朋友的新作品通知，隨時可以取消</label>
+            <div id="createTs" class="ts"></div>
+            <button class="btn primary big block" id="createBtn" type="submit">放出我的天燈</button>
+            <p class="fine">建立後會拿到一組管理碼，1/1 看願望要用它，記得存好。</p>
+          </div>
+        </div>
+      </form>
+      <section id="result" class="result" hidden></section>
+      <div id="igSlot" class="ig-slot"></div>
+      <p class="ny-foot"><a href="index.html">也看看沙沙的聖誕樹 🎄</a></p>
+    </main>
+  </div>
+
+  <script src="vendor/qrcode.js" defer></script>
+  <script type="module" src="js/ny-create.js"></script>
+</body>
+</html>

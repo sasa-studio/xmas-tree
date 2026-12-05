@@ -4,6 +4,7 @@ from PIL import Image, ImageFilter
 import numpy as np
 from scipy import ndimage as ndi
 src, outdir, names = sys.argv[1], sys.argv[2], sys.argv[3].split(',')
+OUT = int(sys.argv[4]) if len(sys.argv) > 4 else 256
 im = Image.open(src).convert('RGB')
 a = np.asarray(im).astype(int)
 r, g, b = a[..., 0], a[..., 1], a[..., 2]
@@ -28,5 +29,5 @@ for k, i in enumerate(big):
     crop = rgba.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
     w, h = crop.size; s = max(w, h); p = int(s * .04)
     c = Image.new('RGBA', (s + 2 * p, s + 2 * p), (0, 0, 0, 0)); c.paste(crop, ((s - w) // 2 + p, (s - h) // 2 + p), crop)
-    c.resize((256, 256), Image.LANCZOS).save(f'{outdir}/{names[k]}.webp', quality=88, method=6)
+    c.resize((OUT, OUT), Image.LANCZOS).save(f'{outdir}/{names[k]}.webp', quality=88, method=6)
     print(names[k], crop.size)

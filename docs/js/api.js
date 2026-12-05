@@ -77,13 +77,14 @@ async function mock(action, p) {
 
   switch (action) {
     case 'createTree': {
-      const theme = THEMES[p.theme] ? p.theme : 'classic';
+      const theme = THEMES[p.theme] || p.theme === 'lantern' ? p.theme : 'classic';
       const y = new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+      const ny = theme === 'lantern';   // 新年天燈：1/1 開燈、1/8 截止
       const t = {
         treeId: rid(10), ownerCode: [rid(4), rid(4), rid(4), rid(4)].join('-'),
         name: String(p.name || '').slice(0, 20), theme, treeStyle: p.treeStyle, topper: p.topper,
-        background: p.background, timezone: p.timezone, custom: p.custom || {}, unlockAt: localMidnight(y, 11, 25),
-        closeAt: localMidnight(y + 1, 0, 1), accepting: true, listed: false, createdAt: Date.now(), invite: null, inviteCount: 0, teaser: null, recap: null
+        background: p.background, timezone: p.timezone, custom: p.custom || {}, unlockAt: ny ? localMidnight(y + 1, 0, 1) : localMidnight(y, 11, 25),
+        closeAt: ny ? localMidnight(y + 1, 0, 8) : localMidnight(y + 1, 0, 1), accepting: true, listed: false, createdAt: Date.now(), invite: null, inviteCount: 0, teaser: null, recap: null
       };
       if (!t.name) throw new ApiError('BAD_NAME', '請輸入樹的名字');
       d.trees[t.treeId] = t; save(d);
@@ -104,7 +105,7 @@ async function mock(action, p) {
       if (!tree.accepting) throw new ApiError('PAUSED', '這棵樹暫停收件中');
       const msg = String(p.message || '').trim().slice(0, 300);
       if (!msg) throw new ApiError('EMPTY', '請寫下你的祝福');
-      if (ornsOf(tree.treeId).filter(o => o.sender === p.senderToken).length >= 5) throw new ApiError('TOO_MANY', '每個人在同一棵樹最多掛 5 顆喔');
+      if (ornsOf(tree.treeId).filter(o => o.sender === p.senderToken).length >= 5) throw new ApiError('TOO_MANY', tree.theme === 'lantern' ? '每個人最多放 5 盞小天燈喔' : '每個人在同一棵樹最多掛 5 顆喔');
       const flagged = STRONG.some(w => msg.toLowerCase().replace(/\s/g, '').includes(w));
       const o = { id: rid(12), treeId: tree.treeId, seq: ornsOf(tree.treeId).length + 1, ornament: p.ornament,
                   nickname: String(p.nickname || '').trim().slice(0, 12), message: msg, isPublic: !!p.isPublic,
@@ -156,7 +157,7 @@ async function mock(action, p) {
       return { hidden: !!p.hidden };
     }
     case 'leaderboard': {
-      const cards = Object.values(d.trees).filter(t => t.listed && now < t.closeAt).map(t => ({
+      const cards = Object.values(d.trees).filter(t => t.listed && now < t.closeAt && t.theme !== 'lantern').map(t => ({
         treeId: t.treeId, name: t.name, theme: t.theme, treeStyle: t.treeStyle, topper: t.topper, background: t.background,
         count: ornsOf(t.treeId).filter(o => o.status !== 'hidden').length, createdAt: t.createdAt || 0, unlockAt: t.unlockAt }));
       return {

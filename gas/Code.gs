@@ -53,6 +53,23 @@ var THEMES = {
   }
 };
 
+// 新年天燈：tree_style＝主燈款式、topper＝陪你放燈的角色、ornament＝朋友放的小天燈（同樣 6 款）
+var LANTERN_STYLES = ['red', 'gold', 'pink', 'blue', 'white', 'sasa'];
+var LANTERN_BGS = ['pingxi', 'seaside'];
+THEMES.lantern = {
+  ornaments: LANTERN_STYLES,
+  toppers: ['sasa_hi', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
+  trees: LANTERN_STYLES,
+  backgrounds: LANTERN_BGS,
+  event: 'newyear'
+};
+
+/** 各活動的開箱日與截止日（月份 0 起算）。year 是「這一季」的年份。 */
+var EVENTS = {
+  xmas:    { unlock: function (y) { return [y, 11, 25]; },    close: function (y) { return [y + 1, 0, 1]; } },
+  newyear: { unlock: function (y) { return [y + 1, 0, 1]; },  close: function (y) { return [y + 1, 0, 8]; } }
+};
+
 var SHEETS = {
   trees: ['tree_id', 'name', 'theme', 'tree_style', 'topper', 'background', 'timezone',
           'unlock_at', 'close_at', 'owner_hash', 'accepting', 'created_at',
@@ -60,7 +77,9 @@ var SHEETS = {
   ornaments: ['id', 'tree_id', 'seq', 'ornament', 'nickname', 'message', 'is_public',
               'sender_hash', 'created_at', 'mod_status', 'mod_reason', 'mod_attempts', 'reported_count'],
   reports: ['ornament_id', 'tree_id', 'reason', 'created_at'],
-  ai_log: ['time', 'feature', 'tree_id', 'status', 'ms', 'note']
+  ai_log: ['time', 'feature', 'tree_id', 'status', 'ms', 'note'],
+  // 名單：開箱提醒（tree_id 有值）＋願意收新作品通知（news=true）。email 只存在這裡，不回傳給前端。
+  subscribers: ['email', 'source', 'tree_id', 'news', 'created_at', 'notified_at', 'unsubscribed']
 };
 
 // ────────────────────────────── 初始化 ──────────────────────────────
@@ -96,6 +115,7 @@ function setup() {
     return t.getHandlerFunction() === 'processModerationQueue';
   });
   if (!exists) ScriptApp.newTrigger('processModerationQueue').timeBased().everyMinutes(5).create();
+  setupMail();
 
   Logger.log('setup 完成。記得到「專案設定 → 指令碼屬性」填入 LLM_API_KEY，並把 AI_ENABLED 改成 true。');
 }
@@ -124,7 +144,10 @@ var WRITE_ACTIONS = {
   ownerUpdate: 'owner', ownerHide: 'owner', aiInvite: 'owner', aiTeaser: 'owner', aiRecap: 'owner'
 };
 
-function doGet() {
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.unsub) return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:24px">' +
+    handleUnsub_(p).replace(/[<>&]/g, '') + '</p>');
   return json_({ ok: true, service: 'chinchilla-xmas-tree', time: Date.now() });
 }
 
@@ -162,9 +185,11 @@ function createTree_(req) {
   var tz = validTz_(req.timezone);
 
   var now = Date.now();
+  var ev = EVENTS[T.event || 'xmas'];
   var season = seasonYear_(now, tz);
-  var unlockAt = localMidnight_(season, 11, 25, tz);
-  var closeAt = localMidnight_(season + 1, 0, 1, tz);
+  var u = ev.unlock(season), c = ev.close(season);
+  var unlockAt = localMidnight_(u[0], u[1], u[2], tz);
+  var closeAt = localMidnight_(c[0], c[1], c[2], tz);
   if (prop_('TEST_MODE') === 'true') {      // 測試模式：5 分鐘後解鎖、7 天後截止
     unlockAt = now + 5 * 60 * 1000;
     closeAt = now + 7 * 86400 * 1000;
@@ -192,7 +217,20 @@ function createTree_(req) {
     custom_json: JSON.stringify(cleanCustom_(req.custom))
   });
 
+  var email = cleanEmail_(req.email);
+  if (email) {
+    appendRow_('subscribers', { email: email, source: theme === 'lantern' ? 'lantern-create' : 'xmas-create', tree_id: treeId, news: !!req.emailNews,
+                                created_at: now, notified_at: '', unsubscribed: false });
+  }
+
   return { treeId: treeId, ownerCode: ownerCode, unlockAt: unlockAt, closeAt: closeAt };
+}
+
+/** 只接受一般 email 格式，其餘當成沒填（不報錯，免得擋到建樹）。 */
+function cleanEmail_(v) {
+  var e = String(v || '').trim().toLowerCase();
+  if (e.length > 100 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(e)) return '';
+  return e;
 }
 
 // ────────────────────────────── 公開檢視 ──────────────────────────────
@@ -277,7 +315,7 @@ function addOrnament_(req) {
     var orns = ornamentsOf_(tree.tree_id);
     var mine = orns.filter(function (o) { return o.sender_hash === senderHash; }).length;
     if (mine >= CFG.PER_SENDER_PER_TREE) {
-      throw userErr_('TOO_MANY', '每個人在同一棵樹最多掛 ' + CFG.PER_SENDER_PER_TREE + ' 顆喔');
+      throw userErr_('TOO_MANY', tree.theme === 'lantern' ? '每個人最多放 ' + CFG.PER_SENDER_PER_TREE + ' 盞小天燈喔' : '每個人在同一棵樹最多掛 ' + CFG.PER_SENDER_PER_TREE + ' 顆喔');
     }
     var pre = mechanicalModeration_(msg);   // 見 Moderation.gs
     var row = {
@@ -468,15 +506,14 @@ function ss_() {
 /** 新增欄位時自動補上標題列（每 6 小時最多檢查一次）。 */
 function ensureHeaders_(ss) {
   var cache = CacheService.getScriptCache();
-  if (cache.get('hdr:v2')) return;
+  if (cache.get('hdr:v3')) return;
   Object.keys(SHEETS).forEach(function (name) {
-    var sh = ss.getSheetByName(name);
-    if (!sh) return;
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var want = SHEETS[name];
     var have = sh.getRange(1, 1, 1, want.length).getValues()[0];
     if (want.some(function (h, i) { return have[i] !== h; })) sh.getRange(1, 1, 1, want.length).setValues([want]);
   });
-  cache.put('hdr:v2', '1', 21600);
+  cache.put('hdr:v3', '1', 21600);
 }
 
 function readAll_(name) {
@@ -542,7 +579,7 @@ function leaderboard_() {
   if (hit) return JSON.parse(hit);
   var now = Date.now();
   var trees = readAll_('trees').filter(function (t) {
-    return isTrue_(t.listed) && now < Number(t.close_at);
+    return isTrue_(t.listed) && now < Number(t.close_at) && t.theme !== 'lantern';   // 天燈不進聖誕樹排行榜
   });
   var counts = {};
   readAll_('ornaments').forEach(function (o) {

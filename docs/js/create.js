@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { igCardHtml, whenQrReady } from './promo.js';
 import { THEMES, LABELS, ornLabel, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, setOwnerCode, senderToken } from './api.js';
 import { keywordDesign } from './design.js';
@@ -149,12 +150,15 @@ $('#createForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('#name').value.trim();
   if (!name) { toast('幫你的樹取個名字吧'); $('#name').focus(); return; }
+  const email = $('#email').value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { toast('Email 格式好像不太對'); $('#email').focus(); return; }
   const btn = $('#createBtn');
   busy(btn, true, '種樹中…');
   try {
     const r = await api('createTree', {
       name, theme: state.theme, treeStyle: state.treeStyle, topper: state.topper, background: state.background,
-      custom: state.custom, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, turnstile: getCreateTs()
+      custom: state.custom, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, turnstile: getCreateTs(),
+      email, emailNews: $('#emailNews').checked
     });
     setOwnerCode(r.treeId, r.ownerCode);
     showResult(r, name);
@@ -221,3 +225,6 @@ function showResult(r, name) {
 
 renderOptions();
 setMode(Stage.preferredMode());
+
+// IG 追蹤卡（QR code 要等 qrcode.js 載入）
+whenQrReady(() => { $('#igSlot').innerHTML = igCardHtml(); });
