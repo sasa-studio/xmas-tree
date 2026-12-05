@@ -19,7 +19,7 @@
 
 1. 新增一份 Google 試算表，名稱隨意。
 2. 選「擴充功能 → Apps Script」（一定要從試算表開，指令碼才會綁定這份表）。
-3. 把 `gas/` 裡的 `Code.gs`、`Llm.gs`、`Ai.gs`、`Moderation.gs`、`Alert.gs` 各自建成同名檔案貼上。
+3. 把 `gas/` 裡的 `Code.gs`、`Llm.gs`、`Ai.gs`、`Moderation.gs`、`Alert.gs`、`Mail.gs` 各自建成同名檔案貼上。
 4. 「專案設定」勾選「在編輯器中顯示 appsscript.json」，用 `gas/appsscript.json` 覆蓋。
 5. 在編輯器選 `setup` 函式並執行一次，依提示授權。這一步會建好工作表、預設屬性和每 5 分鐘一次的審核排程。
 
@@ -41,6 +41,9 @@
 | `ALERT_EMAIL` | 異常通知收件人，沒填就寄給部署者 |
 | `AUTO_LOCKDOWN` | `true` = 異常量太大時自動進入維護模式（預設 `false`） |
 | `MAINTENANCE` | 緊急開關：`true` = 停止所有寫入，只開放讀取 |
+| `SITE_URL` | 前端網址（結尾要有 `/`），開箱提醒信裡的連結會用到 |
+| `MAIL_ENABLED` | `true` = 每小時寄一次開箱提醒信給建樹時留 email 的人（預設不寄） |
+| `MAIL_PER_RUN` | 每次最多寄幾封，預設 80（免費 Gmail 每天約 100 封） |
 | `TEST_MODE` | `true` = 新建的樹 5 分鐘後就解鎖，方便測試；**上線前改回 `false`** |
 
 接著在編輯器執行 `testLlm`（測連線）和 `testAlert`（測通知信）。

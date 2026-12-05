@@ -60,7 +60,9 @@ var SHEETS = {
   ornaments: ['id', 'tree_id', 'seq', 'ornament', 'nickname', 'message', 'is_public',
               'sender_hash', 'created_at', 'mod_status', 'mod_reason', 'mod_attempts', 'reported_count'],
   reports: ['ornament_id', 'tree_id', 'reason', 'created_at'],
-  ai_log: ['time', 'feature', 'tree_id', 'status', 'ms', 'note']
+  ai_log: ['time', 'feature', 'tree_id', 'status', 'ms', 'note'],
+  // 名單：開箱提醒（tree_id 有值）＋願意收新作品通知（news=true）。email 只存在這裡，不回傳給前端。
+  subscribers: ['email', 'source', 'tree_id', 'news', 'created_at', 'notified_at', 'unsubscribed']
 };
 
 // ────────────────────────────── 初始化 ──────────────────────────────
@@ -96,6 +98,7 @@ function setup() {
     return t.getHandlerFunction() === 'processModerationQueue';
   });
   if (!exists) ScriptApp.newTrigger('processModerationQueue').timeBased().everyMinutes(5).create();
+  ensureMailTrigger_();
 
   Logger.log('setup 完成。記得到「專案設定 → 指令碼屬性」填入 LLM_API_KEY，並把 AI_ENABLED 改成 true。');
 }
@@ -124,7 +127,10 @@ var WRITE_ACTIONS = {
   ownerUpdate: 'owner', ownerHide: 'owner', aiInvite: 'owner', aiTeaser: 'owner', aiRecap: 'owner'
 };
 
-function doGet() {
+function doGet(e) {
+  var p = (e && e.parameter) || {};
+  if (p.unsub) return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:24px">' +
+    handleUnsub_(p).replace(/[<>&]/g, '') + '</p>');
   return json_({ ok: true, service: 'chinchilla-xmas-tree', time: Date.now() });
 }
 
@@ -192,7 +198,20 @@ function createTree_(req) {
     custom_json: JSON.stringify(cleanCustom_(req.custom))
   });
 
+  var email = cleanEmail_(req.email);
+  if (email) {
+    appendRow_('subscribers', { email: email, source: 'xmas-create', tree_id: treeId, news: !!req.emailNews,
+                                created_at: now, notified_at: '', unsubscribed: false });
+  }
+
   return { treeId: treeId, ownerCode: ownerCode, unlockAt: unlockAt, closeAt: closeAt };
+}
+
+/** 只接受一般 email 格式，其餘當成沒填（不報錯，免得擋到建樹）。 */
+function cleanEmail_(v) {
+  var e = String(v || '').trim().toLowerCase();
+  if (e.length > 100 || !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(e)) return '';
+  return e;
 }
 
 // ────────────────────────────── 公開檢視 ──────────────────────────────
@@ -468,15 +487,14 @@ function ss_() {
 /** 新增欄位時自動補上標題列（每 6 小時最多檢查一次）。 */
 function ensureHeaders_(ss) {
   var cache = CacheService.getScriptCache();
-  if (cache.get('hdr:v2')) return;
+  if (cache.get('hdr:v3')) return;
   Object.keys(SHEETS).forEach(function (name) {
-    var sh = ss.getSheetByName(name);
-    if (!sh) return;
+    var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var want = SHEETS[name];
     var have = sh.getRange(1, 1, 1, want.length).getValues()[0];
     if (want.some(function (h, i) { return have[i] !== h; })) sh.getRange(1, 1, 1, want.length).setValues([want]);
   });
-  cache.put('hdr:v2', '1', 21600);
+  cache.put('hdr:v3', '1', 21600);
 }
 
 function readAll_(name) {
