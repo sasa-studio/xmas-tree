@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- 換網址用的轉址頁：舊 repo 的 docs/ 只留這個檔（同時複製成 404.html）。
+     會把網址路徑、參數原樣帶到新網址，並把本機的管理碼一起搬過去，樹主人不用重新輸入。
+     NEW_ORIGIN 換成新網址（結尾不要 /），NEW_BASE 是新站的路徑前綴（網域根目錄就留空）。 -->
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沙沙跟朋友 搬家了</title><meta name="robots" content="noindex">
+<script>
+(function () {
+  var NEW_ORIGIN = 'https://NEW-DOMAIN.example', OLD_BASE = '/xmas-tree', NEW_BASE = '';
+  var path = location.pathname.indexOf(OLD_BASE) === 0 ? location.pathname.slice(OLD_BASE.length) : location.pathname;
+  var data = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^xt_(owner_|sender$|remind_)/.test(k)) data[k] = localStorage.getItem(k);
+    }
+  } catch (e) {}
+  var hash = location.hash.replace(/^#/, '');
+  if (Object.keys(data).length) {
+    var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    hash = (hash ? hash + '&' : '') + 'mig=' + b64;
+  }
+  location.replace(NEW_ORIGIN + NEW_BASE + (path || '/') + location.search + (hash ? '#' + hash : ''));
+})();
+</script></head>
+<body style="font:16px sans-serif;padding:24px;text-align:center">沙沙跟朋友搬家了，正在帶你過去…</body></html>
