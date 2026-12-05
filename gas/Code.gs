@@ -55,7 +55,7 @@ var THEMES = {
 
 // 新年天燈：tree_style＝主燈款式、topper＝陪你放燈的角色、ornament＝朋友放的小天燈（同樣 6 款）
 var LANTERN_STYLES = ['red', 'gold', 'pink', 'blue', 'white', 'sasa'];
-var LANTERN_BGS = ['pingxi'];
+var LANTERN_BGS = ['pingxi', 'seaside'];
 THEMES.lantern = {
   ornaments: LANTERN_STYLES,
   toppers: ['sasa_hi', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],

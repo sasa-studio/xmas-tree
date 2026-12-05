@@ -4,11 +4,11 @@ import { api, DEMO, setOwnerCode } from './api.js';
 import { $, $$, toast, busy, copyText, mountTurnstile } from './ui.js';
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml, whenQrReady } from './promo.js';
-import { LANTERNS, LANTERN_KEYS, lanternSrc, BUDDIES, BUDDY_KEYS, buddySrc, lanternUrl } from './lantern-common.js';
+import { LANTERNS, LANTERN_KEYS, lanternSrc, BUDDIES, BUDDY_KEYS, buddySrc, SCENES, SCENE_KEYS, sceneSrc, lanternUrl } from './lantern-common.js';
 
 if (DEMO) { $('#demoBar').hidden = false; document.body.classList.add('demo-on'); }
 
-const state = { style: 'red', buddy: 'sasa_hi' };
+const state = { style: 'red', buddy: 'sasa_hi', scene: 'pingxi' };
 
 function pickHtml(name, keys, labels, src, cur) {
   return keys.map(k => `
@@ -19,6 +19,7 @@ function pickHtml(name, keys, labels, src, cur) {
 }
 $('#lanternPick').innerHTML = pickHtml('style', LANTERN_KEYS, LANTERNS, lanternSrc, state.style);
 $('#buddyPick').innerHTML = pickHtml('buddy', BUDDY_KEYS, BUDDIES, buddySrc, state.buddy);
+$('#scenePick').innerHTML = pickHtml('scene', SCENE_KEYS, SCENES, sceneSrc, state.scene);
 
 /** 換圖時播一下彈跳動畫 */
 function swap(img, src) {
@@ -33,6 +34,7 @@ $('#nyForm').addEventListener('change', e => {
   $$(`input[name=${t.name}]`).forEach(i => i.closest('.ny-pick').classList.toggle('on', i.checked));
   if (t.name === 'style') swap($('#pvLantern'), lanternSrc(t.value));
   if (t.name === 'buddy') swap($('#pvBuddy'), buddySrc(t.value));
+  if (t.name === 'scene') $('#bg').dataset.scene = t.value;
 });
 
 const getTs = mountTurnstile($('#createTs'), CONFIG.TURNSTILE_SITEKEY);
@@ -47,7 +49,7 @@ $('#nyForm').addEventListener('submit', async e => {
   busy(btn, true, '點火中…');
   try {
     const r = await api('createTree', {
-      name, theme: 'lantern', treeStyle: state.style, topper: state.buddy, background: 'pingxi', custom: {},
+      name, theme: 'lantern', treeStyle: state.style, topper: state.buddy, background: state.scene, custom: {},
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, turnstile: getTs(),
       email, emailNews: $('#emailNews').checked
     });

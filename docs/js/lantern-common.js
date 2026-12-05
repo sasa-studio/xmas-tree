@@ -11,8 +11,14 @@ export const BUDDIES = {
 export const BUDDY_KEYS = Object.keys(BUDDIES);
 export const buddySrc = k => `assets/chars/${BUDDY_KEYS.includes(k) ? k : 'sasa_hi'}.webp`;
 
-export const SCENES = { pingxi: '平溪山谷' };
-export const sceneSrc = k => `assets/lantern/bg_${SCENES[k] ? k : 'pingxi'}${innerWidth > innerHeight ? '_wide' : ''}.webp`;
+export const SCENES = { pingxi: '平溪山谷', seaside: '東北角海邊' };
+export const SCENE_KEYS = Object.keys(SCENES);
+export const sceneKey = k => (SCENES[k] ? k : 'pingxi');
+export const sceneSrc = k => `assets/lantern/bg_${sceneKey(k)}.webp`;
+
+// 願望卡：每款小天燈對應一張同色系的許願卡
+const CARD_OF = { red: 'red', gold: 'gold', pink: 'pink', blue: 'blue', white: 'cream', sasa: 'green' };
+export const cardSrc = k => `assets/lantern/cards/${CARD_OF[k] || 'cream'}.webp`;
 
 export function lanternUrl(id) {
   const u = new URL('lantern.html', location.href);
@@ -54,20 +60,22 @@ export function randomWish(tone, current = '') {
  * 依 id 算出固定的小天燈位置（同一盞每次都在同一個地方）。
  * 避開上方標題區和中間主燈，並盡量不跟已經放好的燈（taken）疊在一起。
  */
-export function wishSpot(id, taken = []) {
+export function wishSpot(id, taken = [], total = 1) {
   let h = 2166136261;
   for (const c of String(id)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
   const r = n => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000) / 1000 * n; };
-  const inMain = (x, y) => x > 27 && x < 73 && y > 25 && y < 62;
+  // 主燈在中間、陪放燈的角色在左下：都要避開
+  const inMain = (x, y) => (x > 25 && x < 75 && y > 23 && y < 63) || (x < 32 && y > 62);
   const gap = (x, y) => Math.min(99, ...taken.map(t => Math.hypot((t.x - x) * 1, (t.y - y) * 1.6)));
   let best = null;
   for (let i = 0; i < 16; i++) {
-    const x = 8 + r(84), y = 27 + r(41);
+    const x = 7 + r(86), y = 24 + r(48);
     if (inMain(x, y)) continue;
     const g = gap(x, y);
     if (!best || g > best.g) best = { x, y, g };
     if (g > 14) break;
   }
-  if (!best) best = { x: 8 + r(84), y: 64 + r(4) };
-  return { x: best.x, y: best.y, s: 0.75 + r(0.45), d: r(6), tilt: r(10) - 5 };
+  if (!best) best = { x: 40 + r(52), y: 66 + r(5) };
+  const shrink = total > 30 ? 0.72 : total > 15 ? 0.85 : 1;   // 燈多的時候小一點，比較不會擠在一起
+  return { x: best.x, y: best.y, s: (0.75 + r(0.45)) * shrink, d: r(6), tilt: r(10) - 5 };
 }

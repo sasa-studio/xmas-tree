@@ -5,7 +5,7 @@ import { $, $$, toast, modal, copyText, countdownText, busy, mountTurnstile } fr
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml } from './promo.js';
 import { esc } from './art.js';
-import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
+import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, sceneKey, cardSrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
 
 const id = new URLSearchParams(location.search).get('t') || '';
 const MAX_SHOW = 60;   // 天空最多畫幾盞小燈，其餘用數字表示
@@ -55,6 +55,7 @@ async function load({ launch = false } = {}) {
 
 function notFound() {
   $('#name').textContent = '找不到這盞天燈';
+  $('#scene').hidden = true;
   $('#pills').innerHTML = '<a class="pill" href="newyear.html">放一盞自己的天燈 →</a>';
   $('#dock').hidden = true;
 }
@@ -69,7 +70,7 @@ function render(launch) {
   const t = S.tree;
   document.title = `${t.name}｜沙沙的新年天燈`;
   $('#name').textContent = t.name;
-  // 背景用 CSS 依螢幕直橫切換（目前只有平溪一個場景）
+  $('#bg').dataset.scene = sceneKey(t.background);   // 背景圖由 CSS 依場景與螢幕直橫切換
   $('#mainImg').src = lanternSrc(t.treeStyle);
   $('#buddyImg').src = buddySrc(t.topper);
   document.body.classList.toggle('is-open', unlocked());
@@ -97,7 +98,7 @@ function renderWishes(launch) {
   const open = unlocked();
   const taken = [];
   $('#wishes').innerHTML = show.map(w => {
-    const p = wishSpot(w.id, taken);
+    const p = wishSpot(w.id, taken, show.length);
     taken.push(p);
     const mine = S.mine.some(m => m.id === w.id);
     return `<button class="ny-wish${mine ? ' mine' : ''}" data-id="${esc(w.id)}"
@@ -138,9 +139,10 @@ $('#mainLantern').addEventListener('click', () => {
 function showWish(w, sub = '') {
   modal(`
     <div class="ny-card-view">
-      <img src="${lanternSrc(w.ornament)}" alt="" width="96" height="96">
-      <p class="ny-msg">${esc(w.message)}</p>
-      <p class="ny-from">— ${w.nickname ? esc(w.nickname) : '匿名的朋友'}</p>
+      <div class="ny-wishcard" style="background-image:url(${cardSrc(w.ornament)})">
+        <p class="ny-msg">${esc(w.message)}</p>
+        <p class="ny-from">— ${w.nickname ? esc(w.nickname) : '匿名的朋友'}</p>
+      </div>
       ${sub ? `<p class="fine">${sub}</p>` : ''}
     </div>`, { label: '新年願望' });
 }

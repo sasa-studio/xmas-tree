@@ -6,7 +6,11 @@ html:has(.ny) { background: #151a3a; }
 .ny-bg {
   position: absolute; inset: 0; background: #151a3a center bottom / cover no-repeat url(../assets/lantern/bg_pingxi.webp);
 }
-@media (min-aspect-ratio: 1/1) { .ny-bg { background-image: url(../assets/lantern/bg_pingxi_wide.webp); } }
+.ny-bg[data-scene=seaside] { background-image: url(../assets/lantern/bg_seaside.webp); }
+@media (min-aspect-ratio: 1/1) {
+  .ny-bg { background-image: url(../assets/lantern/bg_pingxi_wide.webp); }
+  .ny-bg[data-scene=seaside] { background-image: url(../assets/lantern/bg_seaside_wide.webp); }
+}
 .ny-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12, 14, 40, .35), rgba(12, 14, 40, 0) 40%, rgba(12, 14, 40, .25)); }
 
 /* 天燈共用動畫 */
@@ -122,3 +126,17 @@ html:has(.ny) { background: #151a3a; }
 @media (prefers-reduced-motion: reduce) {
   .ny-main, .ny-hero-lantern, .ny-wish, .ny-hero-lantern img { animation: none !important; }
 }
+
+/* 場景選擇：橫向縮圖 */
+.ny-picks.scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ny-picks.scenes .ny-pick { padding: 6px 6px 8px; }
+.ny-picks.scenes .ny-pick img { max-width: none; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
+
+/* 許願卡 */
+.ny-wishcard {
+  position: relative; width: min(300px, 78vw); aspect-ratio: 316 / 474; margin: 0 auto 8px;
+  background: center / contain no-repeat; display: flex; flex-direction: column; justify-content: center;
+  padding: 50% 21% 20%; animation: nyPop .5s var(--spring);
+}
+.ny-wishcard .ny-msg { font-size: 16px; line-height: 1.65; margin: 0 0 8px; max-height: 100%; overflow: auto; }
+.ny-wishcard .ny-from { font-size: 14px; text-align: right; }

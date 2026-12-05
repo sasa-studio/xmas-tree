@@ -58,6 +58,7 @@ async function load({ grow = false } = {}) {
       api('getMine', { treeId, senderToken: senderToken() }).catch(() => []),
       api('aiStatus').catch(() => ({ enabled: false }))
     ]);
+    if (pub.tree.theme === 'lantern') { location.replace('lantern.html?t=' + encodeURIComponent(treeId) + location.hash); return; }
     S.tree = pub.tree; S.ornaments = pub.ornaments; S.mine = mine; S.ai = ai;
     const code = getOwnerCode(treeId);
     S.owner = null;

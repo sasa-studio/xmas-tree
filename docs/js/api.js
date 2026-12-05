@@ -157,7 +157,7 @@ async function mock(action, p) {
       return { hidden: !!p.hidden };
     }
     case 'leaderboard': {
-      const cards = Object.values(d.trees).filter(t => t.listed && now < t.closeAt).map(t => ({
+      const cards = Object.values(d.trees).filter(t => t.listed && now < t.closeAt && t.theme !== 'lantern').map(t => ({
         treeId: t.treeId, name: t.name, theme: t.theme, treeStyle: t.treeStyle, topper: t.topper, background: t.background,
         count: ornsOf(t.treeId).filter(o => o.status !== 'hidden').length, createdAt: t.createdAt || 0, unlockAt: t.unlockAt }));
       return {

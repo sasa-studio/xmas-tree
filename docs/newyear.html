@@ -19,7 +19,7 @@
 <body class="ny ny-create">
   <div id="demoBar" class="demo-bar" hidden>示範模式：資料只存在這個瀏覽器，接上後端後才能分享給朋友</div>
 
-  <div class="ny-sky" aria-hidden="true"><div class="ny-bg"></div></div>
+  <div class="ny-sky" aria-hidden="true"><div class="ny-bg" id="bg"></div></div>
 
   <div class="ny-layout">
     <section class="ny-hero">
@@ -46,7 +46,11 @@
           <div class="step-body"><div class="ny-picks buddies" id="buddyPick" role="radiogroup" aria-label="陪你放燈的朋友"></div></div>
         </div>
         <div class="step">
-          <span class="step-no">4</span><h2>放出去</h2>
+          <span class="step-no">4</span><h2>在哪裡放</h2>
+          <div class="step-body"><div class="ny-picks scenes" id="scenePick" role="radiogroup" aria-label="放燈的地方"></div></div>
+        </div>
+        <div class="step">
+          <span class="step-no">5</span><h2>放出去</h2>
           <div class="step-body">
             <label class="field"><span class="lbl">開燈時寄信提醒我（選填）</span>
               <input id="email" type="email" maxlength="100" placeholder="you@example.com" autocomplete="email" aria-label="Email">
