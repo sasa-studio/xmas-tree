@@ -53,6 +53,24 @@ var THEMES = {
   }
 };
 
+// 新年天燈：tree_style＝燈的款式、topper＝陪你放燈的角色、ornament＝許願卡
+var LANTERN_STYLES = ['red', 'gold', 'pink', 'blue', 'white', 'sasa'];
+var LANTERN_BGS = ['pingxi', 'seaside', 'rooftop', 'lake'];
+var WISH_CARDS = ['card_red', 'card_gold', 'card_pink', 'card_blue', 'card_green', 'card_cream'];
+THEMES.lantern = {
+  ornaments: WISH_CARDS.concat(CHAR_STICKERS),
+  toppers: ['sasa_hi', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
+  trees: LANTERN_STYLES,
+  backgrounds: LANTERN_BGS,
+  event: 'newyear'
+};
+
+/** 各活動的開箱日與截止日（月份 0 起算）。year 是「這一季」的年份。 */
+var EVENTS = {
+  xmas:    { unlock: function (y) { return [y, 11, 25]; },    close: function (y) { return [y + 1, 0, 1]; } },
+  newyear: { unlock: function (y) { return [y + 1, 0, 1]; },  close: function (y) { return [y + 1, 0, 8]; } }
+};
+
 var SHEETS = {
   trees: ['tree_id', 'name', 'theme', 'tree_style', 'topper', 'background', 'timezone',
           'unlock_at', 'close_at', 'owner_hash', 'accepting', 'created_at',
@@ -168,9 +186,11 @@ function createTree_(req) {
   var tz = validTz_(req.timezone);
 
   var now = Date.now();
+  var ev = EVENTS[T.event || 'xmas'];
   var season = seasonYear_(now, tz);
-  var unlockAt = localMidnight_(season, 11, 25, tz);
-  var closeAt = localMidnight_(season + 1, 0, 1, tz);
+  var u = ev.unlock(season), c = ev.close(season);
+  var unlockAt = localMidnight_(u[0], u[1], u[2], tz);
+  var closeAt = localMidnight_(c[0], c[1], c[2], tz);
   if (prop_('TEST_MODE') === 'true') {      // 測試模式：5 分鐘後解鎖、7 天後截止
     unlockAt = now + 5 * 60 * 1000;
     closeAt = now + 7 * 86400 * 1000;
@@ -200,7 +220,7 @@ function createTree_(req) {
 
   var email = cleanEmail_(req.email);
   if (email) {
-    appendRow_('subscribers', { email: email, source: 'xmas-create', tree_id: treeId, news: !!req.emailNews,
+    appendRow_('subscribers', { email: email, source: theme === 'lantern' ? 'lantern-create' : 'xmas-create', tree_id: treeId, news: !!req.emailNews,
                                 created_at: now, notified_at: '', unsubscribed: false });
   }
 

@@ -42,7 +42,7 @@ function sendUnlockMails() {
       MailApp.sendEmail({
         to: s.email,
         name: '沙沙跟朋友',
-        subject: '你的聖誕樹「' + t.name + '」可以開箱了 🎄',
+        subject: t.theme === 'lantern' ? '你的天燈「' + t.name + '」升空了，新年快樂 🏮' : '你的聖誕樹「' + t.name + '」可以開箱了 🎄',
         htmlBody: unlockMailHtml_(t, site, s.email)
       });
       updateRow_('subscribers', s._row, { notified_at: now });
@@ -56,17 +56,19 @@ function sendUnlockMails() {
 }
 
 function unlockMailHtml_(t, site, email) {
-  var treeUrl = site + 'tree.html?t=' + encodeURIComponent(t.tree_id);
+  var lantern = t.theme === 'lantern';
+  var treeUrl = site + (lantern ? 'lantern.html' : 'tree.html') + '?t=' + encodeURIComponent(t.tree_id);
   var unsub = unsubUrl_(email);
   var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   return '<div style="font-family:sans-serif;line-height:1.7;color:#333;max-width:520px">' +
-    '<p>聖誕快樂！</p>' +
-    '<p>你種的聖誕樹「<b>' + esc(t.name) + '</b>」已經解鎖，朋友們掛的祝福都可以打開了。</p>' +
+    (lantern
+      ? '<p>新年快樂！</p><p>你的天燈「<b>' + esc(t.name) + '</b>」已經升空，朋友們寫給你的新年願望都可以打開了。</p>'
+      : '<p>聖誕快樂！</p><p>你種的聖誕樹「<b>' + esc(t.name) + '</b>」已經解鎖，朋友們掛的祝福都可以打開了。</p>') +
     '<p><a href="' + esc(treeUrl) + '" style="display:inline-block;background:#e5486a;color:#fff;padding:10px 20px;border-radius:999px;text-decoration:none">去開箱</a></p>' +
     '<p style="font-size:13px;color:#888">開箱要用建樹時拿到的管理碼。如果是用同一支手機或電腦打開，通常會自動帶入。</p>' +
     '<p>— 沙沙跟朋友</p>' +
     '<hr style="border:0;border-top:1px solid #eee">' +
-    '<p style="font-size:12px;color:#999">你會收到這封信，是因為建樹時留了這個信箱。' +
+    '<p style="font-size:12px;color:#999">你會收到這封信，是因為建立時留了這個信箱。' +
     (unsub ? '<a href="' + esc(unsub) + '" style="color:#999">取消訂閱</a>' : '') + '</p></div>';
 }
 
