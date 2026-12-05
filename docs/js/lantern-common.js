@@ -69,7 +69,7 @@ export function wishSpot(id, taken = [], total = 1) {
   const gap = (x, y) => Math.min(99, ...taken.map(t => Math.hypot((t.x - x) * 1, (t.y - y) * 1.6)));
   let best = null;
   for (let i = 0; i < 16; i++) {
-    const x = 7 + r(86), y = 24 + r(48);
+    const x = 7 + r(86), y = 30 + r(42);   // 上緣留給標題與「你也可以放一盞」按鈕
     if (inMain(x, y)) continue;
     const g = gap(x, y);
     if (!best || g > best.g) best = { x, y, g };

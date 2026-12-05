@@ -131,6 +131,7 @@ var ROUTES = {
   ownerGet: ownerGet_,
   ownerUpdate: ownerUpdate_,
   ownerHide: ownerHide_,
+  ownerSubscribe: ownerSubscribe_,
   aiStatus: aiStatus_,
   aiInvite: aiInvite_,
   aiTeaser: aiTeaser_,
@@ -141,7 +142,7 @@ var ROUTES = {
 
 var WRITE_ACTIONS = {
   createTree: 'public', addOrnament: 'public', report: 'public', aiDesign: 'public',
-  ownerUpdate: 'owner', ownerHide: 'owner', aiInvite: 'owner', aiTeaser: 'owner', aiRecap: 'owner'
+  ownerUpdate: 'owner', ownerHide: 'owner', ownerSubscribe: 'owner', aiInvite: 'owner', aiTeaser: 'owner', aiRecap: 'owner'
 };
 
 function doGet(e) {
@@ -387,7 +388,8 @@ function ownerGet_(req) {
     inviteLeft: Math.max(0, 3 - Number(tree.invite_count || 0)),
     teaser: parseJson_(tree.teaser_json),
     recap: unlocked ? parseJson_(tree.recap_json) : null,
-    ornaments: null
+    ornaments: null,
+    hasEmail: hasSubscriber_(tree.tree_id)
   };
 
   // ★ 封存：解鎖前絕不回傳訊息內容
@@ -439,6 +441,30 @@ function ownerUpdate_(req) {
   updateRow_('trees', tree._row, patch);
   if ('listed' in patch || patch.name) CacheService.getScriptCache().remove('leaderboard:v1');
   return { updated: Object.keys(patch) };
+}
+
+/** 這棵樹是否已有（沒取消的）提醒信箱。 */
+function hasSubscriber_(treeId) {
+  return readAll_('subscribers').some(function (s) {
+    return String(s.tree_id) === String(treeId) && !isTrue_(s.unsubscribed);
+  });
+}
+
+/** 舊樹主補留信箱：解鎖時寄開箱提醒。每棵樹最多 3 個信箱。 */
+function ownerSubscribe_(req) {
+  var tree = ownerTree_(req);
+  var email = cleanEmail_(req.email);
+  if (!email) throw userErr_('BAD_EMAIL', 'Email 格式好像不太對，再檢查一下');
+  var rows = readAll_('subscribers').filter(function (s) { return String(s.tree_id) === String(tree.tree_id); });
+  var same = rows.filter(function (s) { return String(s.email) === email; })[0];
+  if (same) {
+    if (isTrue_(same.unsubscribed)) updateRow_('subscribers', same._row, { unsubscribed: false });
+    return { subscribed: true };
+  }
+  if (rows.length >= 3) throw userErr_('TOO_MANY', '這棵樹已經留了好幾個信箱了');
+  appendRow_('subscribers', { email: email, source: tree.theme === 'lantern' ? 'lantern-owner' : 'xmas-owner', tree_id: tree.tree_id,
+                              news: !!req.emailNews, created_at: Date.now(), notified_at: '', unsubscribed: false });
+  return { subscribed: true };
 }
 
 /** 擁有者手動隱藏或還原某顆吊飾。 */
