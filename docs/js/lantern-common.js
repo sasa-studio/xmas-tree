@@ -12,7 +12,7 @@ export const BUDDY_KEYS = Object.keys(BUDDIES);
 export const buddySrc = k => `assets/chars/${BUDDY_KEYS.includes(k) ? k : 'sasa_hi'}.webp`;
 
 export const SCENES = { pingxi: '平溪山谷' };
-export const sceneSrc = k => `assets/lantern/bg_${SCENES[k] ? k : 'pingxi'}.webp`;
+export const sceneSrc = k => `assets/lantern/bg_${SCENES[k] ? k : 'pingxi'}${innerWidth > innerHeight ? '_wide' : ''}.webp`;
 
 export function lanternUrl(id) {
   const u = new URL('lantern.html', location.href);

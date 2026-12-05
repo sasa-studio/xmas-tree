@@ -5,7 +5,7 @@ import { $, $$, toast, modal, copyText, countdownText, busy, mountTurnstile } fr
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml } from './promo.js';
 import { esc } from './art.js';
-import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, sceneSrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
+import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
 
 const id = new URLSearchParams(location.search).get('t') || '';
 const MAX_SHOW = 60;   // 天空最多畫幾盞小燈，其餘用數字表示
@@ -69,7 +69,7 @@ function render(launch) {
   const t = S.tree;
   document.title = `${t.name}｜沙沙的新年天燈`;
   $('#name').textContent = t.name;
-  $('#bg').style.backgroundImage = `url(${sceneSrc(t.background)})`;
+  // 背景用 CSS 依螢幕直橫切換（目前只有平溪一個場景）
   $('#mainImg').src = lanternSrc(t.treeStyle);
   $('#buddyImg').src = buddySrc(t.topper);
   document.body.classList.toggle('is-open', unlocked());

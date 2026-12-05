@@ -6,6 +6,7 @@ html:has(.ny) { background: #151a3a; }
 .ny-bg {
   position: absolute; inset: 0; background: #151a3a center bottom / cover no-repeat url(../assets/lantern/bg_pingxi.webp);
 }
+@media (min-aspect-ratio: 1/1) { .ny-bg { background-image: url(../assets/lantern/bg_pingxi_wide.webp); } }
 .ny-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12, 14, 40, .35), rgba(12, 14, 40, 0) 40%, rgba(12, 14, 40, .25)); }
 
 /* 天燈共用動畫 */
