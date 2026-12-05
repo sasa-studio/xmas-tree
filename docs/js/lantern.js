@@ -1,0 +1,285 @@
+// 新年天燈：天燈頁（朋友寫願望、1/1 開燈）
+import { CONFIG } from './config.js';
+import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
+import { $, $$, toast, modal, copyText, countdownText, busy, mountTurnstile } from './ui.js';
+import { lineShareUrl, systemShare } from './share.js';
+import { igCardHtml } from './promo.js';
+import { esc } from './art.js';
+import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, sceneSrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
+
+const id = new URLSearchParams(location.search).get('t') || '';
+const MAX_SHOW = 60;   // 天空最多畫幾盞小燈，其餘用數字表示
+
+// 管理連結 #k=xxxx：存起來後立刻從網址拿掉
+const hashCode = (location.hash.match(/k=([a-z0-9-]{8,40})/i) || [])[1];
+if (hashCode && id) {
+  setOwnerCode(id, hashCode.toLowerCase());
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+const S = { tree: null, wishes: [], mine: [], owner: null, launched: false };
+const isOwner = () => !!S.owner;
+const unlocked = () => (S.owner ? S.owner.unlocked : (demoUnlocked() || Date.now() >= S.tree.unlockAt));
+
+if (DEMO) {
+  $('#demoBar').hidden = false;
+  document.body.classList.add('demo-on');
+  $('#demoUnlock').checked = demoUnlocked();
+  $('#demoUnlock').addEventListener('change', e => { setDemoUnlocked(e.target.checked); load({ launch: e.target.checked }); });
+}
+
+// ─────────────────────────── 載入 ───────────────────────────
+
+async function load({ launch = false } = {}) {
+  if (!id) return notFound();
+  try {
+    const [pub, mine] = await Promise.all([
+      api('getTree', { treeId: id }),
+      api('getMine', { treeId: id, senderToken: senderToken() }).catch(() => [])
+    ]);
+    if (pub.tree.theme !== 'lantern') { location.replace('tree.html?t=' + encodeURIComponent(id)); return; }
+    S.tree = pub.tree; S.wishes = pub.ornaments; S.mine = mine;
+    S.owner = null;
+    const code = getOwnerCode(id);
+    if (code) {
+      try { S.owner = await api('ownerGet', { treeId: id, ownerCode: code }); }
+      catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(id); }
+    }
+  } catch (e) {
+    if (e.code === 'NO_TREE') return notFound();
+    toast(e.message);
+    return;
+  }
+  render(launch);
+}
+
+function notFound() {
+  $('#name').textContent = '找不到這盞天燈';
+  $('#pills').innerHTML = '<a class="pill" href="newyear.html">放一盞自己的天燈 →</a>';
+  $('#dock').hidden = true;
+}
+
+/** 開燈後主人看得到全部願望；其他人只看得到公開且審核通過的。 */
+function wishList() {
+  if (S.owner && S.owner.ornaments) return S.owner.ornaments.filter(o => o.status !== 'hidden');
+  return S.wishes;
+}
+
+function render(launch) {
+  const t = S.tree;
+  document.title = `${t.name}｜沙沙的新年天燈`;
+  $('#name').textContent = t.name;
+  $('#bg').style.backgroundImage = `url(${sceneSrc(t.background)})`;
+  $('#mainImg').src = lanternSrc(t.treeStyle);
+  $('#buddyImg').src = buddySrc(t.topper);
+  document.body.classList.toggle('is-open', unlocked());
+  renderPills();
+  renderWishes(launch);
+  $('#emptyHint').hidden = wishList().length > 0;
+  $('#addBtn').hidden = !t.accepting;
+  $('#mineBtn').hidden = !S.mine.length || isOwner();   // 主人的按鈕列放不下四顆，主人也很少寫給自己
+  $('#mineBtn').innerHTML = `我寫的 <span class="badge">${S.mine.length}</span>`;
+  $('#ownerBtn').hidden = !isOwner();
+  $('#ownerBtn').textContent = unlocked() ? '看願望' : '管理';
+  $('#ctaOwn').hidden = isOwner();
+}
+
+function renderPills() {
+  const t = S.tree;
+  const n = wishList().length;
+  const state = unlocked() ? '🏮 已經升空了' : `🔒 ${countdownText(t.unlockAt)}後升空`;
+  $('#pills').innerHTML = `<span class="pill">✨ ${n} 個願望</span><span class="pill" id="cd">${state}</span>`;
+}
+
+function renderWishes(launch) {
+  const list = wishList();
+  const show = list.slice(-MAX_SHOW);
+  const open = unlocked();
+  const taken = [];
+  $('#wishes').innerHTML = show.map(w => {
+    const p = wishSpot(w.id, taken);
+    taken.push(p);
+    const mine = S.mine.some(m => m.id === w.id);
+    return `<button class="ny-wish${mine ? ' mine' : ''}" data-id="${esc(w.id)}"
+      style="--x:${p.x.toFixed(1)}%;--y:${p.y.toFixed(1)}%;--s:${p.s.toFixed(2)};--d:${p.d.toFixed(2)}s;--t:${p.tilt.toFixed(1)}deg"
+      aria-label="${open ? '打開願望' : '封存中的願望'}${w.nickname ? '，來自 ' + esc(w.nickname) : ''}">
+      <img src="${lanternSrc(w.ornament)}" alt=""></button>`;
+  }).join('') + (list.length > MAX_SHOW ? `<span class="ny-more">還有 ${list.length - MAX_SHOW} 盞</span>` : '');
+  if (launch && open) launchAll();
+}
+
+/** 升空動畫：所有小燈從下方飛上去，主燈一起上升。 */
+function launchAll() {
+  document.body.classList.remove('launch'); void document.body.offsetWidth;
+  document.body.classList.add('launch');
+  setTimeout(() => document.body.classList.remove('launch'), 4200);
+}
+
+// 點小天燈：開燈前顯示封存提示，開燈後打開願望
+$('#wishes').addEventListener('click', e => {
+  const b = e.target.closest('.ny-wish');
+  if (!b) return;
+  const w = wishList().find(x => x.id === b.dataset.id);
+  if (!w) return;
+  if (!unlocked()) {
+    const mine = S.mine.find(m => m.id === w.id);
+    if (mine) return showWish(mine, '你寫的願望（只有你和天燈主人看得到）');
+    return toast(`這盞燈封存中，${countdownText(S.tree.unlockAt)}後才會打開`);
+  }
+  if (!w.message) return toast(isOwner() ? '這個願望被隱藏了' : '這個願望只有天燈主人看得到');
+  showWish(w);
+});
+
+$('#mainLantern').addEventListener('click', () => {
+  if (isOwner() && unlocked()) return openOwner();
+  const el = $('#mainLantern'); el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle');
+});
+
+function showWish(w, sub = '') {
+  modal(`
+    <div class="ny-card-view">
+      <img src="${lanternSrc(w.ornament)}" alt="" width="96" height="96">
+      <p class="ny-msg">${esc(w.message)}</p>
+      <p class="ny-from">— ${w.nickname ? esc(w.nickname) : '匿名的朋友'}</p>
+      ${sub ? `<p class="fine">${sub}</p>` : ''}
+    </div>`, { label: '新年願望' });
+}
+
+// ─────────────────────────── 寫願望 ───────────────────────────
+
+$('#addBtn').addEventListener('click', () => {
+  let chosen = LANTERN_KEYS[Math.floor(Math.random() * LANTERN_KEYS.length)];
+  let tone = 'warm';
+  const m = modal(`
+    <h2>寫一句新年願望給「${esc(S.tree.name)}」</h2>
+    <h3>選一盞小天燈</h3>
+    <div class="ny-picks small">${LANTERN_KEYS.map(k => `
+      <button type="button" class="ny-pick${k === chosen ? ' on' : ''}" data-k="${k}" aria-pressed="${k === chosen}">
+        <img src="${lanternSrc(k)}" alt=""><span>${LANTERNS[k]}</span></button>`).join('')}
+    </div>
+    <h3>寫下願望</h3>
+    <div class="tpl-bar">
+      <select id="tone" aria-label="語氣">${Object.entries(WISH_TONES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <button type="button" class="btn sm" id="tplBtn">給我一句</button>
+    </div>
+    <textarea id="msg" rows="4" maxlength="300" placeholder="想祝他新的一年怎麼樣？1/1 零點才會打開"></textarea>
+    <div class="counter"><span id="cnt">0</span>/300</div>
+    <label class="field inline"><span class="lbl">暱稱</span><input id="nick" maxlength="12" placeholder="留空就是匿名"></label>
+    <label class="check"><input type="checkbox" id="pub"> 開燈後也讓其他訪客看得到（預設只有天燈主人看得到）</label>
+    <div id="addTs" class="ts"></div>
+    <button class="btn primary big block" id="send">放上天空</button>
+    <p class="fine">送出後不能修改。不友善的內容會被標記，天燈主人可以選擇不看。</p>`, { wide: true, label: '寫下新年願望' });
+
+  const getTs = mountTurnstile($('#addTs', m.el), CONFIG.TURNSTILE_SITEKEY);
+  const ta = $('#msg', m.el);
+  ta.addEventListener('input', () => { $('#cnt', m.el).textContent = Array.from(ta.value).length; });
+  $$('.ny-pick', m.el).forEach(b => b.addEventListener('click', () => {
+    $$('.ny-pick', m.el).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); chosen = b.dataset.k;
+  }));
+  $('#tone', m.el).addEventListener('change', e => { tone = e.target.value; });
+  $('#tplBtn', m.el).addEventListener('click', () => { ta.value = randomWish(tone, ta.value); ta.dispatchEvent(new Event('input')); });
+
+  $('#send', m.el).addEventListener('click', async e => {
+    const message = ta.value.trim();
+    if (!message) { toast('寫一句話吧'); ta.focus(); return; }
+    const btn = e.currentTarget;
+    busy(btn, true, '放燈中…');
+    try {
+      const r = await api('addOrnament', {
+        treeId: id, ornament: chosen, message, nickname: $('#nick', m.el).value.trim(),
+        isPublic: $('#pub', m.el).checked, senderToken: senderToken(), turnstile: getTs()
+      });
+      m.close();
+      toast('放上去了，1/1 零點他就會看到');
+      await load();
+      const el = $(`.ny-wish[data-id="${CSS.escape(r.id)}"]`);
+      if (el) el.classList.add('rise-in');
+      setTimeout(showAfterWish, 1800);
+    } catch (err) {
+      toast(err.message);
+      busy(btn, false);
+    }
+  });
+});
+
+/** 寫完願望後：邀請訪客也放一盞自己的燈，順便追蹤 IG。每次瀏覽一次。 */
+let afterShown = false;
+function showAfterWish() {
+  if (afterShown || isOwner()) return;
+  afterShown = true;
+  const m = modal(`
+    <div class="after-hang">
+      <img src="assets/lantern/sasa.webp" alt="" width="110" height="110">
+      <h2>願望放上去了！</h2>
+      <p>你也想收到朋友的新年願望嗎？放一盞自己的天燈，1/1 零點一起升空。</p>
+      <a class="btn primary big block" href="newyear.html">免費放一盞我的天燈</a>
+      <button class="btn block" id="later">先不用，繼續看這盞燈</button>
+    </div>
+    ${igCardHtml()}`, { label: '也放一盞自己的天燈' });
+  $('#later', m.el).addEventListener('click', () => m.close());
+}
+
+$('#mineBtn').addEventListener('click', () => {
+  modal(`<h2>我寫的願望</h2>${S.mine.map(o => `
+    <div class="mine-item"><img src="${lanternSrc(o.ornament)}" alt="" width="56" height="56"><div><p>${esc(o.message)}</p>
+    <small>${o.nickname ? '署名 ' + esc(o.nickname) : '匿名'}，${o.isPublic ? '開燈後公開' : '只有天燈主人看得到'}</small></div></div>`).join('')}`);
+});
+
+// ─────────────────────────── 分享 ───────────────────────────
+
+$('#shareBtn').addEventListener('click', () => {
+  const url = lanternUrl(id);
+  const text = `🏮 來「${S.tree.name}」寫一句新年願望吧！1/1 零點才會打開～`;
+  const m = modal(`
+    <h2>分享這盞天燈</h2>
+    <div class="copy-row"><input readonly value="${esc(url)}" aria-label="連結"><button class="btn sm" id="cp">複製</button></div>
+    <div class="share-row">
+      <a class="btn line" target="_blank" rel="noopener" href="${esc(lineShareUrl(url, text))}">LINE 分享</a>
+      <button class="btn" id="sys">其他分享</button>
+    </div>
+    ${igCardHtml()}`);
+  $('#cp', m.el).addEventListener('click', () => copyText(url));
+  $('#sys', m.el).addEventListener('click', () => systemShare(url, text));
+});
+
+// ─────────────────────────── 主人 ───────────────────────────
+
+$('#ownerBtn').addEventListener('click', openOwner);
+
+function openOwner() {
+  const o = S.owner;
+  if (!o) return;
+  if (!o.unlocked) {
+    const m = modal(`
+      <h2>管理我的天燈</h2>
+      <p>目前收到 <b>${o.stats.total}</b> 個願望。願望封存到 1/1 零點，到時候這裡就能一個一個打開。</p>
+      <label class="check"><input type="checkbox" id="acc" ${S.tree.accepting ? 'checked' : ''}> 開放朋友寫願望</label>
+      <p class="fine">管理碼存在這支手機裡。換手機要用建立時拿到的管理連結。</p>`);
+    $('#acc', m.el).addEventListener('change', async e => {
+      try { await api('ownerUpdate', { treeId: id, ownerCode: getOwnerCode(id), accepting: e.target.checked }); toast(e.target.checked ? '已開放' : '已暫停'); load(); }
+      catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
+    });
+    return;
+  }
+  const list = o.ornaments || [];
+  modal(`
+    <h2>朋友給你的 ${list.length} 個新年願望 🏮</h2>
+    ${list.length ? '' : '<p>這次沒有收到願望，明年再一起放燈吧！</p>'}
+    <div class="ny-list">${list.map(w => `
+      <div class="ny-list-item${w.status === 'flagged' ? ' flagged' : ''}">
+        <img src="${lanternSrc(w.ornament)}" alt="" width="48" height="48">
+        <div><p>${w.status === 'flagged' ? '<i>（這則可能不太友善，已先收起來）</i>' : esc(w.message)}</p>
+        <small>— ${w.nickname ? esc(w.nickname) : '匿名的朋友'}</small></div>
+      </div>`).join('')}</div>`, { wide: true, label: '新年願望' });
+}
+
+// 倒數：每 30 秒更新；時間一到自動重新載入並播放升空
+setInterval(() => {
+  if (!S.tree) return;
+  if (!unlocked()) { renderPills(); return; }
+  if (!S.launched && !document.body.classList.contains('is-open')) { S.launched = true; load({ launch: true }); }
+}, 30000);
+
+load({ launch: !DEMO && Date.now() - (Number(sessionStorage.getItem('ny_seen_' + id)) || 0) > 3600e3 });
+try { sessionStorage.setItem('ny_seen_' + id, String(Date.now())); } catch (e) { /* 無痕模式 */ }

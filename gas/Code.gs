@@ -53,12 +53,11 @@ var THEMES = {
   }
 };
 
-// 新年天燈：tree_style＝燈的款式、topper＝陪你放燈的角色、ornament＝許願卡
+// 新年天燈：tree_style＝主燈款式、topper＝陪你放燈的角色、ornament＝朋友放的小天燈（同樣 6 款）
 var LANTERN_STYLES = ['red', 'gold', 'pink', 'blue', 'white', 'sasa'];
-var LANTERN_BGS = ['pingxi', 'seaside', 'rooftop', 'lake'];
-var WISH_CARDS = ['card_red', 'card_gold', 'card_pink', 'card_blue', 'card_green', 'card_cream'];
+var LANTERN_BGS = ['pingxi'];
 THEMES.lantern = {
-  ornaments: WISH_CARDS.concat(CHAR_STICKERS),
+  ornaments: LANTERN_STYLES,
   toppers: ['sasa_hi', 'mimi', 'guadi', 'shaishai', 'hulu', 'gaga', 'shishi'],
   trees: LANTERN_STYLES,
   backgrounds: LANTERN_BGS,
@@ -316,7 +315,7 @@ function addOrnament_(req) {
     var orns = ornamentsOf_(tree.tree_id);
     var mine = orns.filter(function (o) { return o.sender_hash === senderHash; }).length;
     if (mine >= CFG.PER_SENDER_PER_TREE) {
-      throw userErr_('TOO_MANY', '每個人在同一棵樹最多掛 ' + CFG.PER_SENDER_PER_TREE + ' 顆喔');
+      throw userErr_('TOO_MANY', tree.theme === 'lantern' ? '每個人最多放 ' + CFG.PER_SENDER_PER_TREE + ' 盞小天燈喔' : '每個人在同一棵樹最多掛 ' + CFG.PER_SENDER_PER_TREE + ' 顆喔');
     }
     var pre = mechanicalModeration_(msg);   // 見 Moderation.gs
     var row = {
@@ -580,7 +579,7 @@ function leaderboard_() {
   if (hit) return JSON.parse(hit);
   var now = Date.now();
   var trees = readAll_('trees').filter(function (t) {
-    return isTrue_(t.listed) && now < Number(t.close_at);
+    return isTrue_(t.listed) && now < Number(t.close_at) && t.theme !== 'lantern';   // 天燈不進聖誕樹排行榜
   });
   var counts = {};
   readAll_('ornaments').forEach(function (o) {

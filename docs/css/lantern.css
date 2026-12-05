@@ -1,0 +1,123 @@
+/* ───────────────────────── 沙沙的新年天燈 ───────────────────────── */
+.ny { --night: #151a3a; --glow: rgba(255, 176, 74, .55); --berry: #e0648a; --berry-deep: #b2466b; background: var(--night); color: var(--ink); }
+html:has(.ny) { background: #151a3a; }
+
+.ny-sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.ny-bg {
+  position: absolute; inset: 0; background: #151a3a center bottom / cover no-repeat url(../assets/lantern/bg_pingxi.webp);
+}
+.ny-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12, 14, 40, .35), rgba(12, 14, 40, 0) 40%, rgba(12, 14, 40, .25)); }
+
+/* 天燈共用動畫 */
+@keyframes nyFloat { 0%, 100% { transform: translateY(0) rotate(var(--t, 0deg)); } 50% { transform: translateY(-10px) rotate(calc(var(--t, 0deg) * -1)); } }
+@keyframes nyFlicker { 0%, 100% { filter: drop-shadow(0 0 14px var(--glow)) drop-shadow(0 0 34px rgba(255, 150, 60, .3)); }
+  50% { filter: drop-shadow(0 0 20px rgba(255, 190, 90, .75)) drop-shadow(0 0 46px rgba(255, 150, 60, .4)); } }
+@keyframes nyPop { 0% { transform: scale(.6); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+
+/* ── 建立頁 ── */
+.ny-layout { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(400px, .9fr); min-height: 100svh; }
+.ny-hero { position: sticky; top: 0; height: 100svh; padding: 40px 40px 0; color: #fff; text-shadow: 0 2px 20px rgba(0, 0, 0, .45); display: flex; flex-direction: column; }
+.demo-on .ny-hero { padding-top: 64px; }
+.ny-hero h1 { margin: 0; font-size: clamp(30px, 3.6vw, 48px); line-height: 1.2; font-weight: 900; }
+.ny-hero p { margin: 12px 0 0; max-width: 26em; font-size: 16px; line-height: 1.7; opacity: .95; }
+.ny-hero p b { color: #ffd27a; }
+.ny-preview { position: relative; flex: 1; min-height: 260px; }
+.ny-main {
+  position: absolute; left: 50%; top: 42%; width: min(46%, 280px); translate: -50% -50%;
+  animation: nyFloat 5s ease-in-out infinite, nyFlicker 2.6s ease-in-out infinite;
+}
+.ny-buddy { position: absolute; left: 14%; bottom: 8%; width: min(26%, 150px); filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .35)); }
+.ny-main.pop, .ny-buddy.pop { animation: nyPop .5s var(--spring), nyFloat 5s ease-in-out .5s infinite, nyFlicker 2.6s ease-in-out infinite; }
+.ny-buddy.pop { animation: nyPop .5s var(--spring); }
+
+.ny-panel { background: var(--paper); padding: 34px 32px 60px; position: relative; z-index: 3; border-radius: 0; }
+.ny-panel .step-no { background: var(--night); }
+.ny-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ny-picks.buddies { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ny-picks.small { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.ny-pick {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 8px;
+  border: 2px solid var(--line); border-radius: 16px; background: #fff; cursor: pointer; font: inherit; color: var(--ink);
+  transition: transform .3s var(--spring), border-color .2s, box-shadow .2s;
+}
+.ny-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.ny-pick img { width: 100%; max-width: 76px; aspect-ratio: 1; object-fit: contain; }
+.ny-picks.small .ny-pick img { max-width: 52px; }
+.ny-pick span { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ny-picks.small .ny-pick span { font-size: 10px; }
+.ny-pick:hover { transform: translateY(-2px); }
+.ny-pick.on { border-color: var(--berry); box-shadow: 0 6px 18px rgba(224, 100, 138, .25); }
+.ny-pick:focus-within { outline: 3px solid rgba(224, 100, 138, .35); outline-offset: 2px; }
+.ny-foot { text-align: center; margin-top: 18px; font-size: 14px; }
+.ny-foot a { color: var(--ink-soft); }
+
+@media (max-width: 900px) {
+  .ny-layout { grid-template-columns: 1fr; }
+  .ny-hero { position: relative; height: auto; min-height: 78svh; padding: 28px 20px 0; }
+  .demo-on .ny-hero { padding-top: 52px; }
+  .ny-preview { min-height: 340px; }
+  .ny-main { width: min(52%, 230px); top: 45%; }
+  .ny-buddy { left: 8%; width: min(30%, 130px); }
+  .ny-panel { border-radius: 28px 28px 0 0; padding: 28px 18px 48px; margin-top: -24px; }
+  .ny-picks.small { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── 天燈頁 ── */
+.ny-view { overflow: hidden; height: 100svh; }
+.ny-scene { position: fixed; inset: 0; z-index: 1; }
+.ny-hero-lantern {
+  position: absolute; left: 50%; top: 43%; width: min(44vw, 250px); aspect-ratio: 1; translate: -50% -50%;
+  border: 0; background: none; padding: 0; cursor: pointer;
+  animation: nyFloat 5.5s ease-in-out infinite;
+}
+.ny-hero-lantern img { width: 100%; height: 100%; object-fit: contain; animation: nyFlicker 2.6s ease-in-out infinite; }
+.ny-hero-lantern.wiggle img { animation: nyPop .5s var(--spring), nyFlicker 2.6s ease-in-out infinite; }
+.ny-buddy-stand {
+  position: absolute; left: max(4vw, 12px); bottom: calc(var(--dock-h) + 18px + env(safe-area-inset-bottom));
+  width: min(28vw, 150px); filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .35)); pointer-events: none;
+}
+
+.ny-wishes { position: absolute; inset: 0; }
+.ny-wish {
+  position: absolute; left: var(--x); top: var(--y); width: calc(58px * var(--s)); aspect-ratio: 1; translate: -50% -50%;
+  border: 0; background: none; padding: 0; cursor: pointer; --t: 0deg;
+  animation: nyFloat 6s ease-in-out var(--d) infinite;
+}
+.ny-wish img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 10px var(--glow)); transition: transform .3s var(--spring); }
+.ny-wish:hover img, .ny-wish:focus-visible img { transform: scale(1.15); }
+.ny-wish.mine::after {
+  content: "我"; position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--berry); color: #fff; font-size: 11px; font-weight: 900; display: grid; place-items: center;
+}
+.ny-wish.rise-in { animation: nyRiseIn 1.6s var(--ease), nyFloat 6s ease-in-out 1.6s infinite; }
+@keyframes nyRiseIn { from { transform: translateY(60vh) scale(.6); opacity: 0; } 20% { opacity: 1; } }
+.ny-more {
+  position: absolute; right: 14px; top: 64%; font-size: 13px; font-weight: 700; color: #fff; background: rgba(12, 14, 40, .5);
+  padding: 4px 12px; border-radius: 999px; backdrop-filter: blur(6px);
+}
+
+/* 開燈後：燈更亮，慢慢往上飄 */
+.is-open .ny-wish img { filter: drop-shadow(0 0 14px rgba(255, 190, 90, .85)) drop-shadow(0 0 30px rgba(255, 150, 60, .45)); }
+.launch .ny-wish { animation: nyLaunch 3.6s var(--ease) calc(var(--d) * .25) backwards, nyFloat 6s ease-in-out 3.6s infinite; }
+.launch .ny-hero-lantern { animation: nyLaunchMain 3.6s var(--ease), nyFloat 5.5s ease-in-out 3.6s infinite; }
+@keyframes nyLaunch { from { transform: translateY(75vh) scale(.5); opacity: 0; } 15% { opacity: 1; } }
+@keyframes nyLaunchMain { from { transform: translateY(40vh) scale(.8); } }
+
+.ny-view .title-block h1 { font-size: clamp(24px, 6vw, 40px); }
+.ny-view .hud-top { z-index: 5; }
+.ny-view .empty-hint { bottom: calc(var(--dock-h) + 190px + env(safe-area-inset-bottom)); }
+
+/* 願望卡 */
+.ny-card-view { text-align: center; padding: 6px 4px 8px; }
+.ny-card-view img { display: block; margin: 0 auto 6px; filter: drop-shadow(0 0 12px var(--glow)); }
+.ny-msg { font-size: 19px; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin: 10px 0; }
+.ny-from { color: var(--ink-soft); margin: 0; }
+.ny-list { display: grid; gap: 10px; }
+.ny-list-item { display: flex; gap: 12px; align-items: flex-start; background: #fff; border-radius: 14px; padding: 12px; }
+.ny-list-item p { margin: 0 0 4px; white-space: pre-wrap; word-break: break-word; }
+.ny-list-item small { color: var(--ink-soft); }
+.ny-list-item.flagged { opacity: .6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-main, .ny-hero-lantern, .ny-wish, .ny-hero-lantern img { animation: none !important; }
+}
