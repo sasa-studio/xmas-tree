@@ -98,7 +98,7 @@ function setup() {
     return t.getHandlerFunction() === 'processModerationQueue';
   });
   if (!exists) ScriptApp.newTrigger('processModerationQueue').timeBased().everyMinutes(5).create();
-  ensureMailTrigger_();
+  setupMail();
 
   Logger.log('setup 完成。記得到「專案設定 → 指令碼屬性」填入 LLM_API_KEY，並把 AI_ENABLED 改成 true。');
 }

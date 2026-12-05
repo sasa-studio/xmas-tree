@@ -11,7 +11,7 @@
  */
 
 /** 建立每小時一次的寄信排程（不重複建立）。setup() 會呼叫，也可以單獨執行。 */
-function ensureMailTrigger_() {
+function setupMail() {
   var exists = ScriptApp.getProjectTriggers().some(function (t) {
     return t.getHandlerFunction() === 'sendUnlockMails';
   });
