@@ -4,6 +4,22 @@ import { THEMES } from './art.js';
 
 export const DEMO = !CONFIG.API_URL;
 
+// 換網址搬家：舊網址的轉址頁會把本機資料（管理碼、寄件識別）放在 #mig= 帶過來，這裡收下後從網址拿掉
+(function importMigration() {
+  const m = location.hash.match(/(?:^#|&)mig=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  try {
+    const json = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
+    const data = JSON.parse(json);
+    Object.keys(data).forEach(k => {
+      if (/^xt_(owner_[A-Za-z0-9_-]{1,40}|sender|remind_[A-Za-z0-9_-]{1,40})$/.test(k) && typeof data[k] === 'string' && data[k].length < 200 &&
+          !localStorage.getItem(k)) localStorage.setItem(k, data[k]);
+    });
+  } catch (e) { /* 壞掉的資料就略過 */ }
+  const rest = location.hash.replace(/(^#|&)mig=[A-Za-z0-9_-]+/, '$1').replace(/^#&/, '#').replace(/^#$/, '');
+  history.replaceState(null, '', location.pathname + location.search + rest);
+})();
+
 export class ApiError extends Error {
   constructor(code, msg) { super(msg); this.code = code; }
 }
