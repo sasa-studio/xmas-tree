@@ -2,6 +2,8 @@
 
 仿 Deco My Tree 的「封存祝福」聖誕樹：種一棵樹、分享連結，朋友掛上吊飾留言，**12/25 才能開箱**。
 
+網站：https://sasa-studio.github.io/xmas-tree/ （2026-12-05 從個人帳號搬到 sasa-studio 組織，舊網址會自動轉過來）
+
 - 前端：GitHub Pages（`docs/`，純 HTML/JS，沒有建置步驟）
 - 後端：Google Apps Script + Google Sheets（`gas/`）
 - 主題：經典聖誕、沙沙與朋友們（沙沙 16 款貼圖＋米米、呱滴、曬曬、呼嚕、嘎嘎、石石）
