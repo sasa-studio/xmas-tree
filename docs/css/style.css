@@ -407,3 +407,50 @@ body[data-theme=chinchilla] { --berry: #e0648a; --berry-deep: #b2466b; }
 .ex-empty .fine { opacity: .8; font-size: 14px; }
 .ex-empty .btn { margin-top: 10px; display: inline-block; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .ex-card, .ex-card:hover { transition: none; transform: none; } }
+
+/* ── 「你也可以種一棵」入口 ── */
+.cta-own {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 16px 8px 8px; border-radius: 999px;
+  background: var(--berry); color: #fff; text-decoration: none; text-shadow: none; max-width: 100%;
+  box-shadow: 0 10px 26px rgba(229, 72, 106, .45); animation: ctaPulse 2.8s var(--ease) 2s infinite;
+  transition: transform .35s var(--spring), background .2s;
+}
+.cta-own:hover { transform: scale(1.04); background: var(--berry-deep); }
+.cta-own:active { transform: scale(.96); }
+.cta-own img { width: 34px; height: 34px; border-radius: 50%; background: #fff; padding: 2px; flex: none; }
+.cta-own span { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.cta-own b { font-size: 15px; font-weight: 900; }
+.cta-own small { font-size: 12px; opacity: .9; }
+.cta-own i { font-style: normal; font-weight: 900; font-size: 18px; }
+@keyframes ctaPulse { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.05); } 90% { transform: scale(.99); } }
+@media (prefers-reduced-motion: reduce) { .cta-own { animation: none; } }
+body[data-dark="0"] .cta-own { color: #fff; }
+
+/* ── 掛完祝福後的邀請 ── */
+.after-hang { text-align: center; }
+.after-hang img { display: block; margin: 0 auto 4px; }
+.after-hang h2 { margin: 4px 0 6px; }
+.after-hang p { color: var(--ink-soft); margin: 0 0 16px; }
+.after-hang .btn.block + .btn.block { margin-top: 8px; }
+
+/* ── IG 追蹤卡 ── */
+.ig-card {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin-top: 18px; padding: 12px 14px;
+  border-radius: var(--r-md); text-decoration: none; color: var(--ink);
+  background: linear-gradient(135deg, #fff5f8, #fff9ee); border: 1px solid #f6dbe3;
+}
+.ig-card:hover { border-color: var(--berry); }
+.ig-face { width: 56px; height: 56px; }
+.ig-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ig-txt b { font-size: 15px; }
+.ig-txt small { color: var(--ink-soft); font-size: 12px; line-height: 1.4; }
+.ig-handle { font-size: 13px; font-weight: 700; color: var(--berry-deep); }
+.ig-qr .qr { display: block; width: 92px; height: 92px; border-radius: 8px; }
+@media (max-width: 520px) { .ig-qr { display: none; } }   /* 手機直接點連結，不需要掃 */
+.ig-slot { margin: 8px 0 24px; }
+@media (max-width: 520px) {
+  .cta-own { margin-top: 8px; padding: 5px 12px 5px 5px; gap: 8px; }
+  .cta-own img { width: 28px; height: 28px; }
+  .cta-own b { font-size: 14px; }
+  .cta-own small { font-size: 11px; }
+}

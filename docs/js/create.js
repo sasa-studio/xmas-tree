@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { igCardHtml, whenQrReady } from './promo.js';
 import { THEMES, LABELS, ornLabel, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
 import { api, DEMO, setOwnerCode, senderToken } from './api.js';
 import { keywordDesign } from './design.js';
@@ -224,3 +225,6 @@ function showResult(r, name) {
 
 renderOptions();
 setMode(Stage.preferredMode());
+
+// IG 追蹤卡（QR code 要等 qrcode.js 載入）
+whenQrReady(() => { $('#igSlot').innerHTML = igCardHtml(); });

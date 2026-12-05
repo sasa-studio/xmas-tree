@@ -6,6 +6,7 @@ import { $, $$, toast, modal, copyText, countdownText, fmtDate, busy, mountTurns
 import { treeUrl, lineShareUrl, systemShare, downloadCard } from './share.js';
 import { Stage } from './stage.js';
 import { music, SONG_IDS } from './music.js';
+import { igCardHtml } from './promo.js';
 
 const treeId = new URLSearchParams(location.search).get('t') || '';
 
@@ -105,6 +106,7 @@ async function render(grow) {
   $('#mineBtn').hidden = !S.mine.length;
   $('#mineBtn').innerHTML = `我掛的 <span class="badge">${S.mine.length}</span>`;
   $('#ownerBtn').hidden = !isOwner();
+  $('#ctaOwn').hidden = isOwner();
   if (isOwner()) {
     const f = S.owner.stats.flagged;
     $('#ownerBtn').innerHTML = unlocked() ? '開箱' : `管理${f ? ` <span class="badge">${f}</span>` : ''}`;
@@ -296,12 +298,30 @@ $('#addBtn').addEventListener('click', () => {
       await load();
       stage.drop(r.id);
       stage.snow.shake(.6);
+      setTimeout(showAfterHang, 1600);
     } catch (err) {
       toast(err.message);
       busy(btn, false);
     }
   });
 });
+
+/** 掛完祝福後：邀請訪客也種一棵自己的樹，順便追蹤 IG。每次瀏覽只出現一次。 */
+let afterHangShown = false;
+function showAfterHang() {
+  if (afterHangShown || isOwner()) return;
+  afterHangShown = true;
+  const m = modal(`
+    <div class="after-hang">
+      <img src="assets/chars/xmas_sasa_gift.webp" alt="" width="120" height="120">
+      <h2>祝福掛好了！</h2>
+      <p>你也想收到朋友的祝福嗎？種一棵自己的聖誕樹，分享給朋友，12/25 一起開箱。</p>
+      <a class="btn primary big block" href="index.html">免費種一棵我的樹</a>
+      <button class="btn block" id="later">先不用，繼續看這棵樹</button>
+    </div>
+    ${igCardHtml()}`, { label: '也種一棵自己的樹' });
+  $('#later', m.el).addEventListener('click', () => m.close());
+}
 
 $('#mineBtn').addEventListener('click', () => {
   modal(`<h2>我掛的祝福</h2>${S.mine.map(o => `
@@ -322,7 +342,8 @@ $('#shareBtn').addEventListener('click', () => {
       <button class="btn" id="sys">其他分享</button>
       <button class="btn" id="card">下載 IG 圖卡</button>
     </div>
-    ${isOwner() ? `<h3>邀請文</h3><button class="btn" id="inv" ${S.ai.enabled ? '' : 'disabled'}>AI 幫我寫邀請文</button><div id="invBox"></div>` : ''}`);
+    ${isOwner() ? `<h3>邀請文</h3><button class="btn" id="inv" ${S.ai.enabled ? '' : 'disabled'}>AI 幫我寫邀請文</button><div id="invBox"></div>` : ''}
+    ${igCardHtml()}`);
   $('#cp', m.el).addEventListener('click', () => copyText(url));
   $('#sys', m.el).addEventListener('click', () => systemShare(url, text));
   $('#card', m.el).addEventListener('click', async e => {
