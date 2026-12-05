@@ -454,3 +454,12 @@ body[data-dark="0"] .cta-own { color: #fff; }
   .cta-own b { font-size: 14px; }
   .cta-own small { font-size: 11px; }
 }
+
+/* ── 舊樹主補留信箱 ── */
+.cta-remind { border: 0; font: inherit; cursor: pointer; text-align: left; background: #2f7d6d; box-shadow: 0 10px 26px rgba(20, 90, 75, .4); animation: none; }
+.cta-remind:hover { background: #25695b; }
+.remind { text-align: center; }
+.remind img { display: block; margin: 0 auto 4px; }
+.remind h2 { margin: 4px 0 6px; }
+.remind p { color: var(--ink-soft); margin: 0 0 14px; }
+.remind form { text-align: left; display: grid; gap: 10px; }

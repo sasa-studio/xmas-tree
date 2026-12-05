@@ -4,6 +4,7 @@ import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, de
 import { $, $$, toast, modal, copyText, countdownText, busy, mountTurnstile } from './ui.js';
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml } from './promo.js';
+import { setupRemind } from './remind.js';
 import { esc } from './art.js';
 import { LANTERNS, LANTERN_KEYS, lanternSrc, buddySrc, sceneKey, cardSrc, lanternUrl, WISH_TONES, randomWish, wishSpot } from './lantern-common.js';
 
@@ -83,6 +84,7 @@ function render(launch) {
   $('#ownerBtn').hidden = !isOwner();
   $('#ownerBtn').textContent = unlocked() ? '看願望' : '管理';
   $('#ctaOwn').hidden = isOwner();
+  setupRemind({ btn: $('#ctaRemind'), treeId: id, owner: S.owner, unlocked: unlocked(), lantern: true });
 }
 
 function renderPills() {

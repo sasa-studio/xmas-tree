@@ -84,7 +84,8 @@ async function mock(action, p) {
         treeId: rid(10), ownerCode: [rid(4), rid(4), rid(4), rid(4)].join('-'),
         name: String(p.name || '').slice(0, 20), theme, treeStyle: p.treeStyle, topper: p.topper,
         background: p.background, timezone: p.timezone, custom: p.custom || {}, unlockAt: ny ? localMidnight(y + 1, 0, 1) : localMidnight(y, 11, 25),
-        closeAt: ny ? localMidnight(y + 1, 0, 8) : localMidnight(y + 1, 0, 1), accepting: true, listed: false, createdAt: Date.now(), invite: null, inviteCount: 0, teaser: null, recap: null
+        closeAt: ny ? localMidnight(y + 1, 0, 8) : localMidnight(y + 1, 0, 1), accepting: true, listed: false, createdAt: Date.now(), invite: null, inviteCount: 0, teaser: null, recap: null,
+        email: /@/.test(p.email || '') ? String(p.email) : ''
       };
       if (!t.name) throw new ApiError('BAD_NAME', '請輸入樹的名字');
       d.trees[t.treeId] = t; save(d);
@@ -131,7 +132,7 @@ async function mock(action, p) {
       list.forEach(o => { stats[o.status] = (stats[o.status] || 0) + 1; });
       return {
         tree: pub(tree), unlocked, stats, invite: tree.invite, inviteLeft: 3 - tree.inviteCount,
-        teaser: tree.teaser, recap: unlocked ? tree.recap : null,
+        teaser: tree.teaser, recap: unlocked ? tree.recap : null, hasEmail: !!tree.email,
         ornaments: unlocked ? list.map(o => ({ id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname,
           message: o.message, isPublic: o.isPublic, createdAt: o.createdAt, status: o.status, reason: o.reason, reported: o.reported })) : null
       };
@@ -149,6 +150,11 @@ async function mock(action, p) {
         tree.listed = p.listed;
       }
       save(d); return { updated: true };
+    }
+    case 'ownerSubscribe': {
+      needOwner();
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(String(p.email || '').trim())) throw new ApiError('BAD_EMAIL', 'Email 格式好像不太對，再檢查一下');
+      tree.email = String(p.email).trim(); save(d); return { subscribed: true };
     }
     case 'ownerHide': {
       needOwner();

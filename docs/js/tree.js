@@ -7,6 +7,7 @@ import { treeUrl, lineShareUrl, systemShare, downloadCard } from './share.js';
 import { Stage } from './stage.js';
 import { music, SONG_IDS } from './music.js';
 import { igCardHtml } from './promo.js';
+import { setupRemind } from './remind.js';
 
 const treeId = new URLSearchParams(location.search).get('t') || '';
 
@@ -108,6 +109,7 @@ async function render(grow) {
   $('#mineBtn').innerHTML = `我掛的 <span class="badge">${S.mine.length}</span>`;
   $('#ownerBtn').hidden = !isOwner();
   $('#ctaOwn').hidden = isOwner();
+  setupRemind({ btn: $('#ctaRemind'), treeId: treeId, owner: S.owner, unlocked: unlocked(), lantern: false });
   if (isOwner()) {
     const f = S.owner.stats.flagged;
     $('#ownerBtn').innerHTML = unlocked() ? '開箱' : `管理${f ? ` <span class="badge">${f}</span>` : ''}`;
