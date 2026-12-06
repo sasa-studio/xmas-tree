@@ -242,7 +242,8 @@ function getTree_(req) {
   return {
     tree: publicTree_(tree, orns.length),
     ornaments: orns.map(function (o) {
-      var showMsg = isTrue_(o.is_public) && o.mod_status === 'ok' &&
+      // 解鎖前誰都看不到內容（就算寄件人選了公開也一樣）
+      var showMsg = Date.now() >= Number(tree.unlock_at) && isTrue_(o.is_public) && o.mod_status === 'ok' &&
                     Number(o.reported_count || 0) < CFG.REPORT_HIDE_THRESHOLD;
       return {
         id: o.id,

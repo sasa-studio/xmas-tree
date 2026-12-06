@@ -160,7 +160,7 @@ function showOrnament(id) {
   if (isOwner() && unlocked()) {
     body = messageBlock(o);
   } else if (mine) {
-    body = `<p class="msg">${esc(mine.message)}</p><p class="fine">這是你寫的，只有你和樹的主人看得到${mine.isPublic ? '，你也選了公開給其他訪客' : ''}。</p>`;
+    body = `<p class="msg">${esc(mine.message)}</p><p class="fine">這是你寫的，只有你和樹的主人看得到${mine.isPublic ? '，你也選了聖誕節後公開給其他訪客' : ''}。</p>`;
   } else if (o.message) {
     body = `<p class="msg">${esc(o.message)}</p><p class="fine">寄件人選擇公開這則祝福。<a href="#" class="report" data-id="${esc(o.id)}">檢舉</a></p>`;
   } else {
@@ -262,7 +262,7 @@ $('#addBtn').addEventListener('click', () => {
     <textarea id="msg" rows="4" maxlength="300" placeholder="想對他說什麼？聖誕節才會打開"></textarea>
     <div class="counter"><span id="cnt">0</span>/300</div>
     <label class="field inline"><span class="lbl">暱稱</span><input id="nick" maxlength="12" placeholder="留空就是匿名"></label>
-    <label class="check"><input type="checkbox" id="pub"> 也讓其他訪客看得到（預設只有樹的主人看得到）</label>
+    <label class="check"><input type="checkbox" id="pub"> 聖誕節開箱後也讓其他訪客看得到（預設只有樹的主人看得到）</label>
     <div id="addTs" class="ts"></div>
     <button class="btn primary big block" id="send">掛上去</button>
     <p class="fine">送出後不能修改。不友善的內容會被 AI 標記，樹的主人可以選擇不看。</p>`, { wide: true, label: '掛上祝福' });
@@ -329,7 +329,7 @@ function showAfterHang() {
 $('#mineBtn').addEventListener('click', () => {
   modal(`<h2>我掛的祝福</h2>${S.mine.map(o => `
     <div class="mine-item">${ornamentSvg(o.ornament, 56)}<div><p>${esc(o.message)}</p>
-    <small>${o.nickname ? '署名 ' + esc(o.nickname) : '匿名'}，${o.isPublic ? '公開' : '只有樹的主人看得到'}</small></div></div>`).join('')}`);
+    <small>${o.nickname ? '署名 ' + esc(o.nickname) : '匿名'}，${o.isPublic ? '聖誕節後公開' : '只有樹的主人看得到'}</small></div></div>`).join('')}`);
 });
 
 // ─────────────────────────── 分享 ───────────────────────────
