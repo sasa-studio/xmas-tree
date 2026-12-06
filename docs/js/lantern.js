@@ -13,7 +13,9 @@ const MAX_SHOW = 60;   // 天空最多畫幾盞小燈，其餘用數字表示
 
 // 管理連結 #k=xxxx：存起來後立刻從網址拿掉
 const hashCode = (location.hash.match(/k=([a-z0-9-]{8,40})/i) || [])[1];
+let viaLink = false;   // 靠管理連結才拿到管理碼 → 驗證成功後提醒（防朋友誤傳管理連結）
 if (hashCode && id) {
+  viaLink = getOwnerCode(id) !== hashCode.toLowerCase();
   setOwnerCode(id, hashCode.toLowerCase());
   history.replaceState(null, '', location.pathname + location.search);
 }
@@ -52,6 +54,25 @@ async function load({ launch = false } = {}) {
     return;
   }
   render(launch);
+  if (viaLink && S.owner) {
+    viaLink = false;
+    setTimeout(() => {
+      const m = modal(`<h2>你用「管理連結」打開了這盞天燈</h2>
+        <p>這台裝置現在可以管理「${esc(S.tree.name)}」，1/1 也能打開所有願望。</p>
+        <p class="fine">如果這不是你的天燈（例如朋友不小心把管理連結傳給你），請按「這不是我的」，並提醒他之後只分享天燈的連結。</p>
+        <div class="row-btns"><button class="btn primary" id="lnMine">這是我的天燈</button><button class="btn" id="lnNot">這不是我的</button></div>`, { label: '管理連結提醒' });
+      $('#lnMine', m.el).addEventListener('click', () => m.close());
+      $('#lnNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
+    }, 600);
+  }
+}
+
+/** 從這台裝置移除管理權（只刪本機存的管理碼，不影響天燈和主人）。 */
+function dropOwner() {
+  forgetOwnerCode(id);
+  S.owner = null;
+  toast('已從這台裝置移除管理權');
+  load();
 }
 
 function notFound() {
@@ -259,7 +280,9 @@ function openOwner() {
       <h2>管理我的天燈</h2>
       <p>目前收到 <b>${o.stats.total}</b> 個願望。願望封存到 1/1 零點，到時候這裡就能一個一個打開。</p>
       <label class="check"><input type="checkbox" id="acc" ${S.tree.accepting ? 'checked' : ''}> 開放朋友寫願望</label>
-      <p class="fine">管理碼存在這支手機裡。換手機要用建立時拿到的管理連結。</p>`);
+      <p class="fine">管理碼存在這支手機裡。換手機要用建立時拿到的管理連結，那個連結只給自己，別傳給朋友。</p>
+      <p class="fine">不是你的天燈？<button type="button" class="linklike" id="dropBtn">從這台裝置移除管理權</button></p>`);
+    $('#dropBtn', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
     $('#acc', m.el).addEventListener('change', async e => {
       try { await api('ownerUpdate', { treeId: id, ownerCode: getOwnerCode(id), accepting: e.target.checked }); toast(e.target.checked ? '已開放' : '已暫停'); load(); }
       catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
