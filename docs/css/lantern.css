@@ -52,7 +52,7 @@ html:has(.ny) { background: #151a3a; }
 .ny-picks.small .ny-pick span { font-size: 10px; }
 .ny-pick:hover { transform: translateY(-2px); }
 .ny-pick.on { border-color: var(--berry); box-shadow: 0 6px 18px rgba(224, 100, 138, .25); }
-.ny-pick:focus-within { outline: 3px solid rgba(224, 100, 138, .35); outline-offset: 2px; }
+.ny-pick:focus-visible, .ny-pick:has(input:focus-visible) { outline: 3px solid var(--candle); outline-offset: 2px; }
 .ny-foot { text-align: center; margin-top: 18px; font-size: 14px; }
 .ny-foot a { color: var(--ink-soft); }
 
