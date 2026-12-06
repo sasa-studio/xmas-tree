@@ -113,7 +113,7 @@ async function mock(action, p) {
         tree: pub(tree),
         ornaments: ornsOf(tree.treeId).map(o => ({
           id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname, isPublic: o.isPublic,
-          message: o.isPublic && o.status === 'ok' ? o.message : null
+          message: isUnlocked(tree) && o.isPublic && o.status === 'ok' ? o.message : null
         }))
       };
     }
