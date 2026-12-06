@@ -13,7 +13,10 @@ const treeId = new URLSearchParams(location.search).get('t') || '';
 
 // 管理連結 #k=xxxx：存起來後立刻從網址拿掉，避免截圖或轉傳時外流
 const hashCode = (location.hash.match(/k=([a-z0-9-]{8,40})/i) || [])[1];
+// 這台裝置原本沒有這棵樹的管理碼、是靠連結才拿到 → 驗證成功後提醒對方（常見情況：樹主把管理連結誤傳給朋友）
+let viaLink = false;
 if (hashCode && treeId) {
+  viaLink = getOwnerCode(treeId) !== hashCode.toLowerCase();
   setOwnerCode(treeId, hashCode.toLowerCase());
   history.replaceState(null, '', location.pathname + location.search);
 }
@@ -68,11 +71,30 @@ async function load({ grow = false } = {}) {
       catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(treeId); }
     }
     await render(grow);
+    if (viaLink && S.owner) { viaLink = false; setTimeout(linkNotice, 600); }
   } catch (e) {
     if (e.code === 'NO_TREE') return notFound();
     $('#treeName').textContent = '載入失敗';
     $('#pills').innerHTML = `<span class="pill">${esc(e.message)}</span>`;
   }
+}
+
+/** 用管理連結打開時說清楚：這台裝置現在能管理這棵樹；不是自己的樹可以一鍵移除。 */
+function linkNotice() {
+  const m = modal(`<h2>你用「管理連結」打開了這棵樹</h2>
+    <p>這台裝置現在可以管理「${esc(S.tree.name)}」：開箱、暫停收件、換裝飾。</p>
+    <p class="fine">如果這不是你的樹（例如朋友不小心把管理連結傳給你），請按「這不是我的樹」，並提醒他之後只分享樹的連結。</p>
+    <div class="row-btns"><button class="btn primary" id="lnMine">這是我的樹</button><button class="btn" id="lnNot">這不是我的樹</button></div>`, { label: '管理連結提醒' });
+  $('#lnMine', m.el).addEventListener('click', () => m.close());
+  $('#lnNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
+}
+
+/** 從這台裝置移除管理權（只刪本機存的管理碼，不影響樹和樹主）。 */
+function dropOwner() {
+  forgetOwnerCode(treeId);
+  S.owner = null;
+  toast('已從這台裝置移除管理權');
+  load();
 }
 
 function notFound() {
@@ -406,6 +428,7 @@ function ownerSheet() {
       <button class="btn sm" id="lookBtn">換裝飾</button>
       <button class="btn sm" id="manageBtn">管理連結</button>
     </div>
+    <p class="fine owner-drop">不是你的樹？<button type="button" class="linklike" id="dropBtn">從這台裝置移除管理權</button></p>
     ${aiOff ? '<p class="fine">AI 功能暫時休息中，其他功能都能正常使用。</p>' : ''}`, { label: '樹主人專區' });
 
   $('#accepting', m.el).addEventListener('change', async e => {
@@ -420,13 +443,14 @@ function ownerSheet() {
     } catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
   });
   $('#lookBtn', m.el).addEventListener('click', () => { m.close(); lookEditor(); });
+  $('#dropBtn', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
   $('#manageBtn', m.el).addEventListener('click', () => {
     const link = treeUrl(treeId) + '#k=' + getOwnerCode(treeId);
     m.close();
-    const mm = modal(`<h2>管理連結</h2><p class="fine">在別的裝置打開這個連結，就能管理和開箱。不要分享給別人。</p>
+    const mm = modal(`<h2>管理連結</h2><p class="fine"><b>只給自己用</b>：在你的其他裝置打開這個連結，就能管理和開箱。傳給別人，別人也能管理你的樹、聖誕節後看到所有祝福。</p>
       <div class="owner-code">${esc(getOwnerCode(treeId))}</div>
       <div class="copy-row"><input readonly value="${esc(link)}" aria-label="管理連結"><button class="btn sm" id="cpm">複製</button></div>`);
-    $('#cpm', mm.el).addEventListener('click', () => copyText(link));
+    $('#cpm', mm.el).addEventListener('click', () => copyText(link, '已複製管理連結，只給自己用，別傳給朋友喔'));
   });
   const tb = $('#teaserBtn', m.el);
   if (tb) tb.addEventListener('click', async () => {

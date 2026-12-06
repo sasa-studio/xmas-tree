@@ -194,15 +194,16 @@ function showResult(r, name) {
 
     <div class="step"><span class="step-no">2</span><h2>存好管理碼</h2><div class="step-body">
       <div class="owner-code">${esc(r.ownerCode)}</div>
-      <p class="fine">開箱、暫停收件、換裝飾都要用它。遺失就沒辦法開箱，建議截圖，或把管理連結存到記事本，不要分享出去。</p>
-      <div class="copy-row"><input readonly value="${esc(manageUrl)}" aria-label="管理連結"><button class="btn sm" data-copy="${esc(manageUrl)}">複製</button></div>
+      <p class="fine">開箱、暫停收件、換裝飾都要用它。遺失就沒辦法開箱，建議截圖，或把下面的管理連結存到記事本。</p>
+      <p class="warn-note">⚠️ 管理連結只給自己。<b>要分享給朋友，請用上面第 1 步的連結</b>；管理連結傳出去，別人就能管理你的樹，聖誕節後還能看到所有祝福。</p>
+      <div class="copy-row manage"><input readonly value="${esc(manageUrl)}" aria-label="管理連結（只給自己）"><button class="btn sm" data-copy="${esc(manageUrl)}" data-msg="已複製管理連結，只給自己用，別傳給朋友喔">複製管理連結</button></div>
     </div></div>
 
     <a class="btn primary big block" href="${esc(url)}">前往我的樹</a>`;
 
   el.addEventListener('click', ev => {
     const c = ev.target.closest('[data-copy]');
-    if (c) copyText(c.dataset.copy);
+    if (c) copyText(c.dataset.copy, c.dataset.msg);
   });
   $('#sysShare').addEventListener('click', () => systemShare(url, shareText));
   $('#inviteBtn').addEventListener('click', async ev => {
