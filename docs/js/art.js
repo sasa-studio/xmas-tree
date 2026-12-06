@@ -548,7 +548,9 @@ export function ornamentSvg(key, size = 64) {
 // ─────────────────────────────── 經典吊飾 ───────────────────────────────
 
 function ornamentInner(key) {
-  const s = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+  // 同一個元素不能重複 stroke-width：3D 模式把 SVG 當獨立圖檔載入，屬性重複會整張載入失敗（看不到圖示）
+  const sw = w => `stroke="${INK}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
+  const s = sw(3);
   switch (key) {
     case 'ball': return `
       <rect x="42" y="14" width="16" height="12" rx="2" fill="#e9c46a" ${s}/>
@@ -591,7 +593,7 @@ function ornamentInner(key) {
     case 'cocoa': return `
       <path d="M40 22 q-6 -8 0 -14 M52 22 q-6 -8 0 -14 M64 22 q-6 -8 0 -14" fill="none" stroke="#fff" stroke-width="3" opacity=".8"/>
       <path d="M22 30 L74 30 L70 82 C69 88 64 90 58 90 L38 90 C32 90 27 88 26 82 Z" fill="#e8574f" ${s}/>
-      <path d="M74 42 C92 42 92 68 72 68" fill="none" ${s} stroke-width="5"/>
+      <path d="M74 42 C92 42 92 68 72 68" fill="none" ${sw(5)}/>
       <ellipse cx="48" cy="31" rx="25" ry="5" fill="#7a4a2e" ${s}/>
       <circle cx="40" cy="29" r="5" fill="#fff"/><circle cx="52" cy="28" r="5" fill="#fff"/>
       <path d="M32 56 h30" stroke="#fff" stroke-width="4" opacity=".6"/>`;
@@ -611,22 +613,22 @@ function ornamentInner(key) {
       <rect x="12" y="26" width="76" height="54" rx="6" fill="#fff6e6" ${s}/>
       <path d="M14 30 L50 58 L86 30" fill="none" ${s}/>
       <path d="M14 78 L40 54 M86 78 L60 54" fill="none" stroke="${INK}" stroke-width="2.4" opacity=".5"/>
-      <path d="M50 64 c-8 -8 -16 -2 -10 6 l10 9 l10 -9 c6 -8 -2 -14 -10 -6 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
+      <path d="M50 64 c-8 -8 -16 -2 -10 6 l10 9 l10 -9 c6 -8 -2 -14 -10 -6 Z" fill="#e04e5a" ${sw(2.4)}/>
       <rect x="66" y="32" width="14" height="12" rx="2" fill="#7cc4ff" opacity=".8"/>`;
     case 'wreath': return `
       <circle cx="50" cy="52" r="32" fill="none" stroke="${INK}" stroke-width="22"/>
       <circle cx="50" cy="52" r="32" fill="none" stroke="#3f8f5a" stroke-width="16"/>
       ${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<ellipse cx="50" cy="20" rx="7" ry="4" fill="#5fb07a" transform="rotate(${a + 20} 50 52)"/>`).join('')}
       ${[30, 150, 260].map(a => `<circle cx="${50 + 32 * Math.cos(a * Math.PI / 180)}" cy="${52 + 32 * Math.sin(a * Math.PI / 180)}" r="4.5" fill="#e04e5a"/>`).join('')}
-      <path d="M50 82 C40 72 30 80 36 88 Z M50 82 C60 72 70 80 64 88 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
-      <circle cx="50" cy="82" r="4.5" fill="#f06a76" ${s} stroke-width="2"/>`;
+      <path d="M50 82 C40 72 30 80 36 88 Z M50 82 C60 72 70 80 64 88 Z" fill="#e04e5a" ${sw(2.4)}/>
+      <circle cx="50" cy="82" r="4.5" fill="#f06a76" ${sw(2)}/>`;
     case 'snowman': return `
       <circle cx="50" cy="70" r="24" fill="#fff" ${s}/>
       <circle cx="50" cy="36" r="17" fill="#fff" ${s}/>
       <rect x="36" y="10" width="28" height="12" rx="2" fill="#3a2734" ${s}/><rect x="30" y="20" width="40" height="5" rx="2" fill="#3a2734" ${s}/>
       <circle cx="44" cy="34" r="2.4" fill="${INK}"/><circle cx="56" cy="34" r="2.4" fill="${INK}"/>
       <path d="M50 39 L62 42 L50 43 Z" fill="#ff9a3c"/>
-      <path d="M34 50 Q50 58 66 50 L66 56 Q50 64 34 56 Z" fill="#e04e5a" ${s} stroke-width="2.4"/>
+      <path d="M34 50 Q50 58 66 50 L66 56 Q50 64 34 56 Z" fill="#e04e5a" ${sw(2.4)}/>
       <circle cx="50" cy="66" r="2.6" fill="${INK}"/><circle cx="50" cy="76" r="2.6" fill="${INK}"/>`;
     case 'heart': return `
       <rect x="43" y="8" width="14" height="10" rx="2" fill="#e9c46a" ${s}/>
