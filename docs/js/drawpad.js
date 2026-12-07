@@ -1,174 +1,301 @@
-// 小畫板：手繪吊飾用。筆刷、顏色、橡皮擦、復原、清除，手機手指和電腦滑鼠都能畫。
-// 每一筆都記成點的清單，復原就是拿掉最後一筆再整張重畫，所以不會越復原越糊。
+// 小畫板：手繪吊飾用。手機手指和電腦滑鼠都能畫。
+// 兩種畫法：
+//   筆刷：自由畫線，可油漆桶塗滿、橡皮擦
+//   像素格子：24×24 格，一格一格點（像素風小圖），也能油漆桶塗滿
+// 復原用「操作前快照」：筆刷存整張圖、像素存格子顏色，兩種畫法各自記。
 
-const COLORS = ['#3a2734', '#e04e5a', '#f28c38', '#f6c453', '#5fb07a', '#5b8def', '#8e6cd8', '#ff7aa2', '#8a5a36', '#ffffff'];
-const SIZES = [{ k: 's', w: 6, label: '細' }, { k: 'm', w: 14, label: '中' }, { k: 'l', w: 28, label: '粗' }];
-const RES = 512;          // 畫布內部解析度（畫起來清楚）
-const OUT = 192;          // 存檔尺寸（掛在樹上夠清楚，檔案又小）
+const COLORS = ['#3a2734', '#7b6874', '#ffffff', '#e04e5a', '#ff7aa2', '#ffc2d1', '#f28c38', '#f6c453', '#fff1a8',
+  '#5fb07a', '#2f8f6a', '#9fd3f5', '#5b8def', '#8e6cd8', '#8a5a36', '#f3c9a0'];
+const SIZES = [{ w: 6, label: '細' }, { w: 14, label: '中' }, { w: 28, label: '粗' }];
+const RES = 480;          // 畫布內部解析度
+const GRID = 24;          // 像素格數（24×24，每格 20px）
+const CELL = RES / GRID;
+const OUT = 192;          // 存檔尺寸
 const MAX_CHARS = 38000;  // 後端上限 40000，留一點餘裕
+const MAX_UNDO = { brush: 20, pixel: 60 };
 
 export class DrawPad {
   constructor(root) {
     this.root = root;
-    this.strokes = [];
-    this.color = COLORS[1];
+    this.mode = 'brush';
+    this.tool = 'pen';
+    this.color = '#e04e5a';
     this.size = SIZES[1].w;
-    this.erase = false;
+    this.cells = new Array(GRID * GRID).fill(null);
+    this.hist = { brush: [], pixel: [] };
+    this.layer = document.createElement('canvas');
+    this.layer.width = this.layer.height = RES;
+    this.lctx = this.layer.getContext('2d', { willReadFrequently: true });
+
     root.innerHTML = `
+      <div class="seg dp-mode" role="radiogroup" aria-label="畫法">
+        <label><input type="radio" name="dpMode" value="brush" checked>✏️ 筆刷</label>
+        <label><input type="radio" name="dpMode" value="pixel">▦ 像素格子</label>
+      </div>
       <div class="dp-board"><canvas width="${RES}" height="${RES}" aria-label="畫板，用手指或滑鼠畫"></canvas>
-        <p class="dp-empty">在這裡畫一顆吊飾<br><small>畫好會自動加上白色貼紙邊</small></p></div>
-      <div class="dp-colors" role="group" aria-label="顏色">${COLORS.map((c, i) =>
-        `<button type="button" class="dp-color${i === 1 ? ' on' : ''}" data-c="${c}" style="--c:${c}" aria-label="顏色 ${c}" aria-pressed="${i === 1}"></button>`).join('')}</div>
+        <p class="dp-empty"><span class="dp-hint-brush">在這裡畫一顆吊飾</span><span class="dp-hint-pixel">一格一格點出像素小圖</span><br><small>畫好會自動加上白色貼紙邊</small></p></div>
+      <div class="dp-colors" role="group" aria-label="顏色">${COLORS.map(c =>
+        `<button type="button" class="dp-color${c === this.color ? ' on' : ''}" data-c="${c}" style="--c:${c}" aria-label="顏色 ${c}"></button>`).join('')}<label class="dp-color dp-custom" style="--c:#4fb3a9" title="自選顏色"><input type="color" value="#4fb3a9" aria-label="自選顏色"></label></div>
       <div class="dp-tools">
-        <div class="dp-sizes" role="group" aria-label="筆刷粗細">${SIZES.map((s, i) =>
-          `<button type="button" class="dp-size${i === 1 ? ' on' : ''}" data-w="${s.w}" aria-pressed="${i === 1}"><i style="--w:${Math.max(4, s.w / 2)}px"></i>${s.label}</button>`).join('')}</div>
-        <button type="button" class="dp-btn" data-t="erase" aria-pressed="false">橡皮擦</button>
+        <button type="button" class="dp-btn on" data-tool="pen" aria-pressed="true">筆</button>
+        <button type="button" class="dp-btn" data-tool="fill" aria-pressed="false">油漆桶</button>
+        <button type="button" class="dp-btn" data-tool="erase" aria-pressed="false">橡皮擦</button>
+        <span class="dp-sizes" role="group" aria-label="筆刷粗細">${SIZES.map((s, i) =>
+          `<button type="button" class="dp-size${i === 1 ? ' on' : ''}" data-w="${s.w}" aria-pressed="${i === 1}"><i style="--w:${Math.max(4, s.w / 2)}px"></i>${s.label}</button>`).join('')}</span>
         <button type="button" class="dp-btn" data-t="undo">復原</button>
         <button type="button" class="dp-btn" data-t="clear">清除</button>
       </div>`;
     this.cv = root.querySelector('canvas');
     this.ctx = this.cv.getContext('2d');
+    this.cv.dataset.cursor = 'pen';
     this.bindTools();
     this.bindDraw();
-    this.redraw();
+    this.render();
   }
 
-  get empty() { return !this.strokes.some(s => !s.erase); }
+  // ─────────────── 工具列 ───────────────
 
   bindTools() {
     const r = this.root;
-    r.querySelectorAll('.dp-color').forEach(b => b.addEventListener('click', () => {
-      this.color = b.dataset.c;
-      this.setErase(false);
-      r.querySelectorAll('.dp-color').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-    }));
+    const setColor = (c, el) => {
+      this.color = c;
+      if (this.tool === 'erase') this.setTool('pen');
+      r.querySelectorAll('.dp-color').forEach(x => x.classList.toggle('on', x === el));
+    };
+    r.querySelectorAll('button.dp-color').forEach(b => b.addEventListener('click', () => setColor(b.dataset.c, b)));
+    const custom = r.querySelector('.dp-custom');
+    const ci = custom.querySelector('input');
+    const useCustom = () => { custom.style.setProperty('--c', ci.value); setColor(ci.value, custom); };
+    ci.addEventListener('input', useCustom);
+    ci.addEventListener('change', useCustom);
+    ci.addEventListener('click', useCustom);
     r.querySelectorAll('.dp-size').forEach(b => b.addEventListener('click', () => {
       this.size = Number(b.dataset.w);
       r.querySelectorAll('.dp-size').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      if (this.tool === 'fill') this.setTool('pen');
     }));
-    r.querySelector('[data-t=erase]').addEventListener('click', () => this.setErase(!this.erase));
-    r.querySelector('[data-t=undo]').addEventListener('click', () => { this.strokes.pop(); this.redraw(); });
-    r.querySelector('[data-t=clear]').addEventListener('click', () => { if (this.strokes.length) { this.strokes = []; this.redraw(); } });
+    r.querySelectorAll('.dp-btn[data-tool]').forEach(b => b.addEventListener('click', () => this.setTool(b.dataset.tool)));
+    r.querySelector('[data-t=undo]').addEventListener('click', () => this.undo());
+    r.querySelector('[data-t=clear]').addEventListener('click', () => this.clear());
+    r.querySelectorAll('input[name=dpMode]').forEach(i => i.addEventListener('change', () => {
+      this.mode = i.value;
+      r.classList.toggle('pixel', this.mode === 'pixel');
+      this.render();
+    }));
   }
 
-  setErase(v) {
-    this.erase = v;
-    const b = this.root.querySelector('[data-t=erase]');
-    b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v));
-    this.cv.classList.toggle('erasing', v);
+  setTool(t) {
+    this.tool = t;
+    this.root.querySelectorAll('.dp-btn[data-tool]').forEach(x => { const on = x.dataset.tool === t; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    this.cv.dataset.cursor = t;
   }
+
+  // ─────────────── 畫 ───────────────
 
   bindDraw() {
     const cv = this.cv;
-    let cur = null;
+    let drawing = false, last = null, lastMid = null, lastCell = null;
     const pt = e => {
-      const r = cv.getBoundingClientRect();
-      return [(e.clientX - r.left) * RES / r.width, (e.clientY - r.top) * RES / r.height];
+      const b = cv.getBoundingClientRect();
+      return [Math.min(RES - 1, Math.max(0, (e.clientX - b.left) * RES / b.width)), Math.min(RES - 1, Math.max(0, (e.clientY - b.top) * RES / b.height))];
     };
+    const cellOf = p => [Math.min(GRID - 1, Math.floor(p[0] / CELL)), Math.min(GRID - 1, Math.floor(p[1] / CELL))];
+
     cv.addEventListener('pointerdown', e => {
       if (e.button > 0) return;
       e.preventDefault();
+      const p = pt(e);
+      this.snapshot();
+      if (this.tool === 'fill') {
+        if (this.mode === 'pixel') { const c = cellOf(p); this.fillCells(c[0], c[1]); }
+        else this.fillBrush(p[0], p[1]);
+        this.render();
+        return;
+      }
       cv.setPointerCapture(e.pointerId);
-      cur = { color: this.color, w: this.size * (this.erase ? 1.6 : 1), erase: this.erase, pts: [pt(e)] };
-      this.strokes.push(cur);
-      this.redraw();
+      drawing = true;
+      if (this.mode === 'pixel') { lastCell = cellOf(p); this.setCell(lastCell); }
+      else { last = p; lastMid = p; this.dot(p); }
+      this.render();
     });
     cv.addEventListener('pointermove', e => {
-      if (!cur) return;
+      if (!drawing) return;
       e.preventDefault();
-      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-      (evs.length ? evs : [e]).forEach(ev => cur.pts.push(pt(ev)));
-      this.redraw();
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      for (const ev of (evs.length ? evs : [e])) {
+        const p = pt(ev);
+        if (this.mode === 'pixel') {
+          const c = cellOf(p);
+          this.lineCells(lastCell, c);
+          lastCell = c;
+        } else {
+          // 用上一個點當控制點、畫到兩點中點，線條會圓滑
+          const mid = [(last[0] + p[0]) / 2, (last[1] + p[1]) / 2];
+          this.seg(lastMid, last, mid);
+          last = p; lastMid = mid;
+        }
+      }
+      this.render();
     });
-    const end = () => { cur = null; };
+    const end = () => {
+      if (drawing && this.mode === 'brush' && last) { this.seg(lastMid, last, last); this.render(); }
+      drawing = false; last = lastMid = lastCell = null;
+    };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
     cv.addEventListener('lostpointercapture', end);
   }
 
-  /** 把全部筆畫畫到某個 context（縮放倍率 k）。 */
-  paint(ctx, k = 1) {
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    for (const s of this.strokes) {
-      ctx.globalCompositeOperation = s.erase ? 'destination-out' : 'source-over';
-      ctx.strokeStyle = ctx.fillStyle = s.color;
-      ctx.lineWidth = s.w * k;
-      const p = s.pts;
-      if (p.length === 1) {   // 點一下就是一個圓點
-        ctx.beginPath(); ctx.arc(p[0][0] * k, p[0][1] * k, s.w * k / 2, 0, Math.PI * 2); ctx.fill();
-        continue;
-      }
-      // 用中點做二次曲線，手指畫的線才會圓滑
-      ctx.beginPath();
-      ctx.moveTo(p[0][0] * k, p[0][1] * k);
-      for (let i = 1; i < p.length - 1; i++) {
-        const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2;
-        ctx.quadraticCurveTo(p[i][0] * k, p[i][1] * k, mx * k, my * k);
-      }
-      const l = p[p.length - 1];
-      ctx.lineTo(l[0] * k, l[1] * k);
-      ctx.stroke();
-    }
-    ctx.globalCompositeOperation = 'source-over';
+  brushStyle() {
+    const c = this.lctx;
+    const er = this.tool === 'erase';
+    c.globalCompositeOperation = er ? 'destination-out' : 'source-over';
+    c.strokeStyle = c.fillStyle = this.color;
+    c.lineWidth = this.size * (er ? 1.6 : 1);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    return c;
   }
 
-  redraw() {
+  dot(p) {
+    const c = this.brushStyle();
+    c.beginPath(); c.arc(p[0], p[1], c.lineWidth / 2, 0, Math.PI * 2); c.fill();
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  seg(a, ctrl, b) {
+    const c = this.brushStyle();
+    c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(ctrl[0], ctrl[1], b[0], b[1]); c.stroke();
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  setCell([x, y]) { this.cells[y * GRID + x] = this.tool === 'erase' ? null : this.color; }
+
+  /** Bresenham 連線：手指滑太快也不會跳格。 */
+  lineCells(a, b) {
+    let [x0, y0] = a; const [x1, y1] = b;
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      this.setCell([x0, y0]);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+
+  /** 像素油漆桶：相連、同顏色（含空白）的格子一起換色。 */
+  fillCells(x, y) {
+    const from = this.cells[y * GRID + x];
+    const to = this.tool === 'erase' ? null : this.color;
+    if (from === to) return;
+    const st = [[x, y]];
+    while (st.length) {
+      const [cx, cy] = st.pop();
+      if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID) continue;
+      const i = cy * GRID + cx;
+      if (this.cells[i] !== from) continue;
+      this.cells[i] = to;
+      st.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+    }
+  }
+
+  /** 筆刷油漆桶：顏色相近的相連區域塗滿，再往外多塗 1px，蓋掉線條內側的半透明邊。 */
+  fillBrush(px, py) {
+    const x0 = Math.floor(px), y0 = Math.floor(py);
+    const img = this.lctx.getImageData(0, 0, RES, RES);
+    const d = img.data;
+    const s = (y0 * RES + x0) * 4;
+    const sr = d[s], sg = d[s + 1], sb = d[s + 2], sa = d[s + 3];
+    const near = m => {
+      const i = m * 4;
+      if (Math.abs(d[i + 3] - sa) > 60) return false;
+      return sa < 30 || Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb) < 90;
+    };
+    const mask = new Uint8Array(RES * RES);
+    const st = [x0, y0];
+    while (st.length) {
+      const y = st.pop(), x = st.pop();
+      if (mask[y * RES + x] || !near(y * RES + x)) continue;
+      let l = x, r = x;
+      while (l > 0 && !mask[y * RES + l - 1] && near(y * RES + l - 1)) l--;
+      while (r < RES - 1 && !mask[y * RES + r + 1] && near(y * RES + r + 1)) r++;
+      for (let i = l; i <= r; i++) {
+        mask[y * RES + i] = 1;
+        if (y > 0 && !mask[(y - 1) * RES + i]) st.push(i, y - 1);
+        if (y < RES - 1 && !mask[(y + 1) * RES + i]) st.push(i, y + 1);
+      }
+    }
+    const erase = this.tool === 'erase';
+    const n = parseInt(this.color.slice(1), 16);
+    const cr = n >> 16 & 255, cg = n >> 8 & 255, cb = n & 255;
+    for (let y = 0; y < RES; y++) {
+      for (let x = 0; x < RES; x++) {
+        const m = y * RES + x;
+        const inside = mask[m];
+        const edge = !inside && ((x > 0 && mask[m - 1]) || (x < RES - 1 && mask[m + 1]) || (y > 0 && mask[m - RES]) || (y < RES - 1 && mask[m + RES]));
+        if (!inside && !edge) continue;
+        const i = m * 4;
+        if (erase) { if (inside) d[i + 3] = 0; continue; }
+        if (edge && d[i + 3] > 200) continue;     // 實心的線條本身不蓋
+        d[i] = cr; d[i + 1] = cg; d[i + 2] = cb; d[i + 3] = 255;
+      }
+    }
+    this.lctx.putImageData(img, 0, 0);
+  }
+
+  // ─────────────── 復原、清除 ───────────────
+
+  snapshot() {
+    const h = this.hist[this.mode];
+    h.push(this.mode === 'pixel' ? this.cells.slice() : this.lctx.getImageData(0, 0, RES, RES));
+    if (h.length > MAX_UNDO[this.mode]) h.shift();
+  }
+
+  undo() {
+    const h = this.hist[this.mode];
+    if (!h.length) return;
+    const s = h.pop();
+    if (this.mode === 'pixel') this.cells = s; else this.lctx.putImageData(s, 0, 0);
+    this.render();
+  }
+
+  clear() {
+    if (this.empty) return;
+    this.snapshot();
+    if (this.mode === 'pixel') this.cells.fill(null); else this.lctx.clearRect(0, 0, RES, RES);
+    this.render();
+  }
+
+  // ─────────────── 顯示 ───────────────
+
+  /** 目前這種畫法有沒有畫東西（送出的是目前畫法的那張）。 */
+  get empty() {
+    return this.mode === 'pixel' ? !this.cells.some(Boolean) : !this.inkBox();
+  }
+
+  render() {
     const c = this.ctx;
     c.clearRect(0, 0, RES, RES);
-    this.paint(c);
+    if (this.mode === 'pixel') {
+      for (let i = 0; i < this.cells.length; i++) {
+        if (!this.cells[i]) continue;
+        c.fillStyle = this.cells[i];
+        c.fillRect((i % GRID) * CELL, Math.floor(i / GRID) * CELL, CELL, CELL);
+      }
+      c.strokeStyle = 'rgba(58,39,52,.13)'; c.lineWidth = 1;
+      c.beginPath();
+      for (let k = 1; k < GRID; k++) { c.moveTo(k * CELL + .5, 0); c.lineTo(k * CELL + .5, RES); c.moveTo(0, k * CELL + .5); c.lineTo(RES, k * CELL + .5); }
+      c.stroke();
+    } else {
+      c.drawImage(this.layer, 0, 0);
+    }
     this.root.classList.toggle('has-ink', !this.empty);
   }
 
-  /** 匯出：裁到畫的範圍、置中、加白色貼紙邊，回傳 WebP（不支援就 PNG）的 data URL。 */
-  export() {
-    if (this.empty) return null;
-    const box = this.bounds();
-    if (!box) return null;
-    const pad = 14;                            // 輸出圖四周留給白邊的空間
-    const side = Math.max(box.w, box.h);
-    const k = (OUT - pad * 2) / side;
-    const ox = pad + (OUT - pad * 2 - box.w * k) / 2 - box.x * k;
-    const oy = pad + (OUT - pad * 2 - box.h * k) / 2 - box.y * k;
-
-    // 1) 只有圖案
-    const art = document.createElement('canvas'); art.width = art.height = OUT;
-    const a = art.getContext('2d');
-    a.translate(ox, oy);
-    this.paint(a, k);
-
-    // 2) 白邊：把圖案的輪廓往外擴一圈塗白，再把圖案疊上去
-    const out = document.createElement('canvas'); out.width = out.height = OUT;
-    const o = out.getContext('2d');
-    const sil = document.createElement('canvas'); sil.width = sil.height = OUT;
-    const s = sil.getContext('2d');
-    s.drawImage(art, 0, 0);
-    s.globalCompositeOperation = 'source-in';
-    s.fillStyle = '#ffffff'; s.fillRect(0, 0, OUT, OUT);
-    const r = 6;
-    for (let i = 0; i < 24; i++) {
-      const t = i / 24 * Math.PI * 2;
-      o.drawImage(sil, Math.cos(t) * r, Math.sin(t) * r);
-    }
-    o.drawImage(sil, 0, 0);
-    // 白邊外再一圈很淡的陰影，掛在白雪背景上也看得出邊
-    o.globalCompositeOperation = 'destination-over';
-    o.shadowColor = 'rgba(60,40,50,.28)'; o.shadowBlur = 3;
-    o.drawImage(out, 0, 0);
-    o.shadowColor = 'transparent';
-    o.globalCompositeOperation = 'source-over';
-    o.drawImage(art, 0, 0);
-
-    for (const [type, q] of [['image/webp', .9], ['image/webp', .75], ['image/png']]) {
-      const url = out.toDataURL(type, q);
-      if (!url.startsWith('data:' + type)) continue;   // 舊 Safari 不支援 WebP 會回 PNG，跳過換下一種
-      if (url.length <= MAX_CHARS) return url;
-    }
-    return null;
-  }
-
-  /** 墨水範圍（用像素算，橡皮擦擦掉的地方不算）。 */
-  bounds() {
-    const d = this.ctx.getImageData(0, 0, RES, RES).data;
+  /** 筆刷層的墨水範圍（每 2px 抽樣）。 */
+  inkBox() {
+    const d = this.lctx.getImageData(0, 0, RES, RES).data;
     let x0 = RES, y0 = RES, x1 = -1, y1 = -1;
     for (let y = 0; y < RES; y += 2) {
       for (let x = 0; x < RES; x += 2) {
@@ -179,7 +306,65 @@ export class DrawPad {
       }
     }
     if (x1 < 0) return null;
-    x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2);
-    return { x: x0, y: y0, w: Math.max(24, x1 - x0 + 4), h: Math.max(24, y1 - y0 + 4) };
+    x0 = Math.max(0, x0 - 3); y0 = Math.max(0, y0 - 3);
+    return { x: x0, y: y0, w: Math.min(RES - x0, Math.max(24, x1 - x0 + 6)), h: Math.min(RES - y0, Math.max(24, y1 - y0 + 6)) };
+  }
+
+  // ─────────────── 匯出 ───────────────
+
+  /** 裁到畫的範圍、置中、加白色貼紙邊，回傳 WebP（不支援就 PNG）的 data URL。 */
+  export() {
+    if (this.empty) return null;
+    const pad = 14;
+    const art = document.createElement('canvas'); art.width = art.height = OUT;
+    const a = art.getContext('2d');
+    if (this.mode === 'pixel') {
+      let x0 = GRID, y0 = GRID, x1 = -1, y1 = -1;
+      this.cells.forEach((v, i) => {
+        if (!v) return;
+        const x = i % GRID, y = Math.floor(i / GRID);
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      });
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      const k = Math.floor((OUT - pad * 2) / Math.max(bw, bh, 6));   // 整數倍放大，像素才銳利
+      const ox = Math.round((OUT - bw * k) / 2), oy = Math.round((OUT - bh * k) / 2);
+      this.cells.forEach((v, i) => {
+        if (!v) return;
+        a.fillStyle = v;
+        a.fillRect(ox + (i % GRID - x0) * k, oy + (Math.floor(i / GRID) - y0) * k, k, k);
+      });
+    } else {
+      const b = this.inkBox();
+      const k = (OUT - pad * 2) / Math.max(b.w, b.h);
+      a.imageSmoothingQuality = 'high';
+      a.drawImage(this.layer, b.x, b.y, b.w, b.h,
+        (OUT - b.w * k) / 2, (OUT - b.h * k) / 2, b.w * k, b.h * k);
+    }
+
+    // 白邊：圖案輪廓往外擴一圈塗白、加一點淡陰影，最後疊上圖案
+    const sil = document.createElement('canvas'); sil.width = sil.height = OUT;
+    const s = sil.getContext('2d');
+    s.drawImage(art, 0, 0);
+    s.globalCompositeOperation = 'source-in';
+    s.fillStyle = '#ffffff'; s.fillRect(0, 0, OUT, OUT);
+    const rim = document.createElement('canvas'); rim.width = rim.height = OUT;
+    const r = rim.getContext('2d');
+    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2; r.drawImage(sil, Math.cos(t) * 6, Math.sin(t) * 6); }
+    r.drawImage(sil, 0, 0);
+    const out = document.createElement('canvas'); out.width = out.height = OUT;
+    const o = out.getContext('2d');
+    o.shadowColor = 'rgba(60,40,50,.28)'; o.shadowBlur = 3;
+    o.drawImage(rim, 0, 0);
+    o.shadowColor = 'transparent';
+    o.drawImage(art, 0, 0);
+
+    // 像素圖用 PNG 最銳利也最小；筆刷圖用 WebP
+    const tries = this.mode === 'pixel' ? [['image/png'], ['image/webp', .95], ['image/webp', .8]] : [['image/webp', .92], ['image/webp', .75], ['image/png']];
+    for (const [type, q] of tries) {
+      const url = out.toDataURL(type, q);
+      if (!url.startsWith('data:' + type)) continue;   // 舊 Safari 不支援 WebP 會回 PNG，換下一種
+      if (url.length <= MAX_CHARS) return url;
+    }
+    return null;
   }
 }
