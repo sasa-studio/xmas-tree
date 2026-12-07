@@ -470,3 +470,29 @@ body[data-dark="0"] .cta-own { color: #fff; }
 .remind h2 { margin: 4px 0 6px; }
 .remind p { color: var(--ink-soft); margin: 0 0 14px; }
 .remind form { text-align: left; display: grid; gap: 10px; }
+
+/* ─────────────── 手繪吊飾：小畫板 ─────────────── */
+.fine.center { text-align: center; }
+.orn-pick.draw-pick span { font-weight: 800; color: var(--berry-deep); }
+.drawpad { margin: 4px 0 14px; }
+.dp-board { position: relative; width: min(100%, 340px); aspect-ratio: 1; margin: 0 auto; border-radius: 18px; overflow: hidden;
+  background: #fff; box-shadow: inset 0 0 0 2px var(--line);
+  background-image: linear-gradient(45deg, #f3f0f4 25%, transparent 25%, transparent 75%, #f3f0f4 75%),
+                    linear-gradient(45deg, #f3f0f4 25%, transparent 25%, transparent 75%, #f3f0f4 75%);
+  background-size: 24px 24px; background-position: 0 0, 12px 12px; }
+.dp-board canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.dp-board canvas.erasing { cursor: cell; }
+.dp-empty { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; color: var(--ink-soft);
+  font-size: 15px; line-height: 1.6; pointer-events: none; transition: opacity .2s; }
+.dp-empty small { font-size: 12px; opacity: .8; }
+.has-ink .dp-empty { opacity: 0; }
+.dp-colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px auto 8px; max-width: 360px; }
+.dp-color { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .12); background: var(--c); cursor: pointer; padding: 0;
+  transition: transform .25s var(--spring); }
+.dp-color.on { transform: scale(1.15); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--berry); }
+.dp-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 360px; margin: 0 auto; }
+.dp-sizes { display: flex; gap: 4px; }
+.dp-size, .dp-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border-radius: 999px; border: 2px solid var(--line);
+  background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.dp-size i { display: inline-block; width: var(--w); height: var(--w); border-radius: 50%; background: currentColor; }
+.dp-size.on, .dp-btn.on { border-color: var(--berry); color: var(--berry-deep); background: #fff2f5; }

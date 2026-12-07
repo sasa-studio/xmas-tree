@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, XMAS_CHARS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
+import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, XMAS_CHARS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc, withDrawings } from './art.js';
 import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
 import { RELATIONS, TONES, randomTemplate } from './templates.js';
 import { $, $$, toast, modal, copyText, countdownText, fmtDate, busy, mountTurnstile } from './ui.js';
@@ -63,11 +63,14 @@ async function load({ grow = false } = {}) {
       api('aiStatus').catch(() => ({ enabled: false }))
     ]);
     if (pub.tree.theme === 'lantern') { location.replace('lantern.html?t=' + encodeURIComponent(treeId) + location.hash); return; }
-    S.tree = pub.tree; S.ornaments = pub.ornaments; S.mine = mine; S.ai = ai;
+    S.tree = pub.tree; S.ornaments = withDrawings(pub.ornaments); S.mine = withDrawings(mine); S.ai = ai;
     const code = getOwnerCode(treeId);
     S.owner = null;
     if (code) {
-      try { S.owner = await api('ownerGet', { treeId, ownerCode: code }); }
+      try {
+        S.owner = await api('ownerGet', { treeId, ownerCode: code });
+        if (S.owner.ornaments) S.owner.ornaments = withDrawings(S.owner.ornaments);
+      }
       catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(treeId); }
     }
     await render(grow);
@@ -188,6 +191,13 @@ function showOrnament(id) {
   } else {
     body = `<p class="sealed">這是寫給「${esc(S.tree.name)}」的祝福<br>${unlocked() ? '只有樹的主人看得到' : '聖誕節才會打開'}</p>`;
   }
+  // 手繪吊飾大家都看得到圖：樹主可以先隱藏，其他人可以檢舉
+  const drawn = String(o.ornament).startsWith('d_');
+  if (drawn && !mine) {
+    body += isOwner()
+      ? (unlocked() ? '' : `<div class="row center"><button class="btn sm" data-act="hide" data-id="${esc(o.id)}">隱藏這張畫</button></div>`)
+      : `<p class="fine center"><a href="#" class="report" data-id="${esc(o.id)}" data-what="畫">檢舉這張畫</a></p>`;
+  }
   const m = modal(`
     <div class="orn-view">
       <div class="orn-big">${ornamentSvg(o.ornament, 132)}</div>
@@ -222,7 +232,7 @@ function bindMessageActions(m) {
     const a = e.target.closest('[data-act], .report');
     if (!a) return;
     e.preventDefault();
-    if (a.classList.contains('report')) return reportFlow(a.dataset.id, m);
+    if (a.classList.contains('report')) return reportFlow(a.dataset.id, m, a.dataset.what);
     if (a.dataset.act === 'reveal') {
       const scope = a.closest('.ub-card, .orn-view') || m.el;
       $('.flag-gate', scope).hidden = true;
@@ -241,10 +251,10 @@ function bindMessageActions(m) {
   });
 }
 
-function reportFlow(id, parent) {
+function reportFlow(id, parent, what = '則留言') {
   parent.close();
   const reasons = ['騷擾或霸凌', '色情或不雅', '仇恨或歧視', '詐騙或廣告', '其他'];
-  const m = modal(`<h2>檢舉這則留言</h2>
+  const m = modal(`<h2>檢舉這${what === '畫' ? '張畫' : what}</h2>
     <div class="seg" style="flex-wrap:wrap;border-radius:18px">${reasons.map((r, i) =>
       `<label><input type="radio" name="rr" value="${r}" ${i ? '' : 'checked'}>${r}</label>`).join('')}</div>
     <p></p><button class="btn primary block" id="doReport">送出檢舉</button>`);
@@ -266,15 +276,20 @@ $('#addBtn').addEventListener('click', () => {
     { label: '角色', keys: T.ornaments.filter(k => CHAR_ASSETS[k] && !XMAS_CHARS.includes(k)) },
     { label: '小配件', keys: T.ornaments.filter(k => !CHAR_ASSETS[k]) }
   ];
+  // 第一格是「自己畫」，選了就打開小畫板
+  const picks = ['drawing', ...T.ornaments];
+  groups[0].keys = picks;
   let chosen = T.ornaments[0];
+  let pad = null;
   let rel = 'friend', tone = 'warm';
   const m = modal(`
     <h2>掛一顆祝福給「${esc(S.tree.name)}」</h2>
     <h3>選一顆吊飾</h3>
     <div class="seg tabs" role="tablist">${groups.map((g, i) => `<label><input type="radio" name="og" value="${i}" ${i ? '' : 'checked'}>${g.label}</label>`).join('')}</div>
-    <div class="orn-grid">${T.ornaments.map((k, i) => `
-      <button type="button" class="orn-pick${i ? '' : ' on'}" data-k="${k}" aria-pressed="${i === 0}">${ornamentSvg(k, 58)}<span>${ornLabel(k)}</span></button>`).join('')}
+    <div class="orn-grid">${picks.map(k => `
+      <button type="button" class="orn-pick${k === chosen ? ' on' : ''}${k === 'drawing' ? ' draw-pick' : ''}" data-k="${k}" aria-pressed="${k === chosen}">${ornamentSvg(k, 58)}<span>${k === 'drawing' ? '自己畫' : ornLabel(k)}</span></button>`).join('')}
     </div>
+    <div id="drawBox" class="drawpad" hidden></div>
     <h3>寫下祝福</h3>
     <div class="tpl-bar">
       <select id="tplRel" aria-label="你們的關係">${Object.entries(RELATIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
@@ -300,6 +315,12 @@ $('#addBtn').addEventListener('click', () => {
   $$('.orn-pick', m.el).forEach(b => b.addEventListener('click', () => {
     $$('.orn-pick', m.el).forEach(x => { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
     b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); chosen = b.dataset.k;
+    const box = $('#drawBox', m.el);
+    box.hidden = chosen !== 'drawing';
+    if (chosen === 'drawing') {
+      if (!pad) import('./drawpad.js').then(mod => { pad = new mod.DrawPad(box); box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+      else box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }));
   $('#tplRel', m.el).addEventListener('change', e => { rel = e.target.value; });
   $('#tplTone', m.el).addEventListener('change', e => { tone = e.target.value; });
@@ -310,12 +331,17 @@ $('#addBtn').addEventListener('click', () => {
 
   $('#send', m.el).addEventListener('click', async e => {
     const message = ta.value.trim();
+    let drawing;
+    if (chosen === 'drawing') {
+      drawing = pad && pad.export();
+      if (!drawing) { toast('先在畫板上畫一點東西吧'); $('#drawBox', m.el).scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    }
     if (!message) { toast('寫一句話吧'); ta.focus(); return; }
     const btn = e.currentTarget;
     busy(btn, true, '掛上去中…');
     try {
       const r = await api('addOrnament', {
-        treeId, ornament: chosen, message, nickname: $('#nick', m.el).value.trim(),
+        treeId, ornament: chosen, drawing, message, nickname: $('#nick', m.el).value.trim(),
         isPublic: $('#pub', m.el).checked, senderToken: senderToken(), turnstile: getTs()
       });
       m.close();

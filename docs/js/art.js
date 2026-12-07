@@ -64,9 +64,21 @@ export const ORN_LABELS = {
   sasa_bye: '掰掰沙沙', sasa_hero: '沙沙',
   xmas_sasa_ball: '聖誕帽沙沙', xmas_sasa_gift: '禮物盒沙沙', xmas_sasa_star: '摘星星沙沙', xmas_mimi: '圍巾米米', xmas_guadi: '麋鹿呱滴', xmas_hulu: '聖誕老公公呼嚕', xmas_hulu_elf: '小精靈呼嚕', xmas_shaishai: '鈴鐺曬曬', xmas_gaga: '聖誕帽嘎嘎', xmas_gaga_gift: '送禮嘎嘎', xmas_shishi: '熱可可石石',
   mimi: '米米', guadi: '呱滴', shaishai: '曬曬', hulu: '呼嚕', gaga: '嘎嘎', shishi: '石石',
-  bow: '蝴蝶結',
+  bow: '蝴蝶結', drawing: '自己畫的吊飾',
 };
-export const ornLabel = k => ORN_LABELS[k] || k;
+export const ornLabel = k => ORN_LABELS[k] || (String(k).startsWith('d_') ? '自己畫的吊飾' : k);
+
+/** 手繪吊飾：把後端給的圖登記成一個專屬 key（d_吊飾id），2D、3D、圖卡就都能照一般貼圖畫。 */
+export function registerDrawing(id, dataUrl) {
+  const key = 'd_' + id;
+  CHAR_ASSETS[key] = dataUrl;
+  return key;
+}
+
+/** 把清單裡有圖的手繪吊飾換成專屬 key；圖被隱藏的保留 'drawing'（畫成空白畫框）。 */
+export function withDrawings(list) {
+  return (list || []).map(o => (o.ornament === 'drawing' && o.drawing ? { ...o, ornament: registerDrawing(o.id, o.drawing) } : o));
+}
 
 export const LABELS = {
   classic: '經典綠', snowy: '白雪覆蓋', pine: '森林松針', gold: '香檳金', frost: '冰晶藍', sakura: '櫻花粉',
@@ -609,6 +621,13 @@ function ornamentInner(key) {
       <path d="M50 12 C76 24 80 60 50 92 C20 60 24 24 50 12 Z" fill="#9b6a43" ${s}/>
       ${[30, 44, 58, 72].map((y, i) => `<path d="M${30 + i * 2} ${y} Q50 ${y + 10} ${70 - i * 2} ${y}" fill="none" stroke="#6e4528" stroke-width="3"/>`).join('')}
       <path d="M44 14 Q50 4 58 10" fill="none" stroke="#3f8f5a" stroke-width="5" stroke-linecap="round"/>`;
+    case 'drawing': return `
+      <rect x="16" y="14" width="68" height="72" rx="8" fill="#fffaf0" ${s}/>
+      <rect x="25" y="23" width="50" height="46" rx="4" fill="#e8f3fb" stroke="${INK}" stroke-width="2" opacity=".9"/>
+      <path d="M28 64 L42 46 L52 58 L60 50 L72 64 Z" fill="#9fd3a8" opacity=".9"/>
+      <circle cx="62" cy="33" r="6" fill="#ffd45e"/>
+      <path d="M58 92 L82 68 L90 76 L66 100 L56 102 Z" fill="#f2a65a" ${sw(2.4)}/>
+      <path d="M82 68 L86 64 L94 72 L90 76 Z" fill="#e04e5a" ${sw(2.4)}/>`;
     case 'letter': return `
       <rect x="12" y="26" width="76" height="54" rx="6" fill="#fff6e6" ${s}/>
       <path d="M14 30 L50 58 L86 30" fill="none" ${s}/>
