@@ -487,6 +487,11 @@ body[data-dark="0"] .cta-own { color: #fff; }
 .dp-hint-pixel, .pixel .dp-hint-brush { display: none; }
 .pixel .dp-hint-pixel { display: inline; }
 .pixel .dp-sizes { display: none; }
+.dp-tpls { display: none; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px; max-width: 360px; margin: 10px auto 0; font-size: 12px; color: var(--ink-soft); }
+.pixel .dp-tpls { display: flex; }
+.dp-tpls > span { width: 100%; text-align: center; }
+.dp-tpl { min-height: 34px; padding: 5px 10px; border-radius: 999px; border: 2px dashed var(--line); background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.dp-tpl:active { transform: scale(.95); }
 .dp-custom { position: relative; overflow: hidden; display: inline-block;
   background: conic-gradient(#e04e5a, #f6c453, #5fb07a, #5b8def, #8e6cd8, #e04e5a); }
 .dp-custom::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; }
@@ -501,7 +506,7 @@ body[data-dark="0"] .cta-own { color: #fff; }
 .dp-color.on { transform: scale(1.15); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--berry); }
 .dp-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; max-width: 360px; margin: 0 auto; }
 .dp-sizes { display: flex; gap: 4px; }
-.dp-size, .dp-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border-radius: 999px; border: 2px solid var(--line);
-  background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.dp-size, .dp-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 11px; border-radius: 999px; border: 2px solid var(--line);
+  background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
 .dp-size i { display: inline-block; width: var(--w); height: var(--w); border-radius: 50%; background: currentColor; }
 .dp-size.on, .dp-btn.on { border-color: var(--berry); color: var(--berry-deep); background: #fff2f5; }

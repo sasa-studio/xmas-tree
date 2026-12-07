@@ -14,6 +14,33 @@ const OUT = 192;          // 存檔尺寸
 const MAX_CHARS = 38000;  // 後端上限 40000，留一點餘裕
 const MAX_UNDO = { brush: 20, pixel: 60 };
 
+// 像素範本：不會畫的人點一下就有底圖，再自己換色、加東西。
+// 字母對應顏色；「.」是空白。
+const TPL_COLORS = { K: '#3a2734', R: '#e04e5a', r: '#ffc2d1', P: '#ff7aa2', W: '#ffffff', Y: '#f6c453', G: '#5fb07a', g: '#2f8f6a',
+  B: '#8a5a36', O: '#f28c38', S: '#a9a6b0', E: '#2a2530' };
+const TEMPLATES = [
+  { k: 'heart', label: '❤️ 愛心', rows: [
+    '..KKK...KKK..', '.KRRRK.KRRRK.', 'KRWRRRKRRRRRK', 'KRWRRRRRRRRRK', 'KRRRRRRRRRRRK', '.KRRRRRRRRRK.',
+    '..KRRRRRRRK..', '...KRRRRRK...', '....KRRRK....', '.....KRK.....', '......K......'] },
+  { k: 'star', label: '⭐ 星星', rows: [
+    '.......K.......', '......KYK......', '......KYK......', '.....KYYYK.....', 'KKKKKKYYYKKKKKK', '.KYYYYYYYYYYYK.',
+    '..KYYYYYYYYYK..', '...KYYYYYYYK...', '...KYYYYYYYK...', '..KYYYYKYYYYK..', '..KYYYK.KYYYK..', '.KYYK.....KYYK.', '.KKK.......KKK.'] },
+  { k: 'tree', label: '🎄 小樹', rows: [
+    '......Y......', '.....YYY.....', '......K......', '.....KGK.....', '....KGGGK....', '...KGGRGGK...', '....KGGGK....',
+    '...KGGGGGK...', '..KGYGGGPGK..', '...KGGGGGK...', '..KGGGGGGGK..', '.KGGRGGGYGGK.', 'KKKKKKKKKKKKK', '.....KBK.....', '.....KKK.....'] },
+  { k: 'snowman', label: '⛄ 雪人', rows: [
+    '....KKK....', '...KRRRK...', '..KKKKKKK..', '...KWWWK...', '..KWEWEWK..', '..KWWOWWK..', '...KWWWK...', '..KRRRRRK..',
+    '.KWWWRWWWK.', 'KWWWWEWWWWK', 'KWWWWWWWWWK', 'KWWWWEWWWWK', '.KWWWWWWWK.', '..KKKKKKK..'] },
+  { k: 'gift', label: '🎁 禮物', rows: [
+    '...KK...KK...', '..KYYK.KYYK..', '...KKYKYKK...', 'KKKKKKYKKKKKK', 'KRRRRKYKRRRRK', 'KKKKKKYKKKKKK', '.KRRRKYKRRRK.',
+    '.KRRRKYKRRRK.', '.KRRRKYKRRRK.', '.KRRRKYKRRRK.', '.KRRRKYKRRRK.', '.KKKKKKKKKKK.'] },
+  { k: 'cat', label: '🐱 貓臉', rows: [
+    '.KK..............KK.', 'KSSK............KSSK', 'KSPSK..........KSPSK', 'KSPPSKKKKKKKKKKSPPSK', 'KSSSSSSSSSSSSSSSSSSK',
+    'KSSSSSSSSSSSSSSSSSSK', 'KSSSSEESSSSSSEESSSSK', 'KSSSSEWSSSSSSEWSSSSK', 'KSSSSEESSSSSSEESSSSK', 'KSSSSSSSSSSSSSSSSSSK',
+    'KWWWWWWWWWWWWWWWWWWK', 'KWWrrWWWWPPWWWWrrWWK', 'KWWWWWWWKWWKWWWWWWWK', 'KWWWWWWWWKKWWWWWWWWK', 'KWWWWWWWWWWWWWWWWWWK', '.KKKKKKKKKKKKKKKKKK.'] }
+];
+
+
 export class DrawPad {
   constructor(root) {
     this.root = root;
@@ -34,6 +61,8 @@ export class DrawPad {
       </div>
       <div class="dp-board"><canvas width="${RES}" height="${RES}" aria-label="畫板，用手指或滑鼠畫"></canvas>
         <p class="dp-empty"><span class="dp-hint-brush">在這裡畫一顆吊飾</span><span class="dp-hint-pixel">一格一格點出像素小圖</span><br><small>畫好會自動加上白色貼紙邊</small></p></div>
+      <div class="dp-tpls" role="group" aria-label="像素範本"><span>不會畫？先套範本：</span>${TEMPLATES.map(t =>
+        `<button type="button" class="dp-tpl" data-tpl="${t.k}">${t.label}</button>`).join('')}</div>
       <div class="dp-colors" role="group" aria-label="顏色">${COLORS.map(c =>
         `<button type="button" class="dp-color${c === this.color ? ' on' : ''}" data-c="${c}" style="--c:${c}" aria-label="顏色 ${c}"></button>`).join('')}<label class="dp-color dp-custom" style="--c:#4fb3a9" title="自選顏色"><input type="color" value="#4fb3a9" aria-label="自選顏色"></label></div>
       <div class="dp-tools">
@@ -77,6 +106,7 @@ export class DrawPad {
     r.querySelectorAll('.dp-btn[data-tool]').forEach(b => b.addEventListener('click', () => this.setTool(b.dataset.tool)));
     r.querySelector('[data-t=undo]').addEventListener('click', () => this.undo());
     r.querySelector('[data-t=clear]').addEventListener('click', () => this.clear());
+    r.querySelectorAll('.dp-tpl').forEach(b => b.addEventListener('click', () => this.applyTemplate(b.dataset.tpl)));
     r.querySelectorAll('input[name=dpMode]').forEach(i => i.addEventListener('change', () => {
       this.mode = i.value;
       r.classList.toggle('pixel', this.mode === 'pixel');
@@ -242,6 +272,23 @@ export class DrawPad {
       }
     }
     this.lctx.putImageData(img, 0, 0);
+  }
+
+  /** 套用像素範本：放大到盡量大（整數倍）、置中；可復原。 */
+  applyTemplate(key) {
+    const t = TEMPLATES.find(x => x.k === key);
+    if (!t) return;
+    this.snapshot();
+    const h = t.rows.length, w = t.rows[0].length;
+    const k = Math.max(1, Math.floor((GRID - 4) / Math.max(w, h)));
+    const ox = Math.floor((GRID - w * k) / 2), oy = Math.floor((GRID - h * k) / 2);
+    this.cells.fill(null);
+    t.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      const c = TPL_COLORS[ch];
+      if (!c) return;
+      for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) this.cells[(oy + y * k + dy) * GRID + ox + x * k + dx] = c;
+    }));
+    this.render();
   }
 
   // ─────────────── 復原、清除 ───────────────
