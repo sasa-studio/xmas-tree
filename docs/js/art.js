@@ -443,7 +443,7 @@ export function renderScene(tree, items = [], opt = {}) {
     }
     svg += `</g></g>`;
   });
-  svg += `<g class="topper"><g class="topper-body" style="transform-origin:200px 80px">${placeOrnament(tree.topper, 200 - 38, 4, 76, opt, true)}</g></g>`;
+  svg += `<g class="topper"><g class="topper-body" style="transform-origin:200px 80px">${placeOrnament(tree.topper || 'star', 200 - 38, 4, 76, opt, true)}</g></g>`;
   return svg + `</svg>`;
 }
 
