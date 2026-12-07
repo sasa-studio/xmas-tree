@@ -113,7 +113,8 @@ async function mock(action, p) {
         tree: pub(tree),
         ornaments: ornsOf(tree.treeId).map(o => ({
           id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname, isPublic: o.isPublic,
-          message: isUnlocked(tree) && o.isPublic && o.status === 'ok' ? o.message : null
+          message: isUnlocked(tree) && o.isPublic && o.status === 'ok' ? o.message : null,
+          drawing: o.status !== 'hidden' && (o.reported || 0) < 2 ? (o.drawing || null) : null
         }))
       };
     }
@@ -123,10 +124,15 @@ async function mock(action, p) {
       const msg = String(p.message || '').trim().slice(0, 300);
       if (!msg) throw new ApiError('EMPTY', '請寫下你的祝福');
       if (ornsOf(tree.treeId).filter(o => o.sender === p.senderToken).length >= 5) throw new ApiError('TOO_MANY', tree.theme === 'lantern' ? '每個人最多放 5 盞小天燈喔' : '每個人在同一棵樹最多掛 5 顆喔');
+      let drawing = null;
+      if (p.ornament === 'drawing') {
+        drawing = String(p.drawing || '');
+        if (!/^data:image\/(png|webp);base64,/.test(drawing) || drawing.length > 40000) throw new ApiError('BAD_DRAWING', '畫的圖讀不到，請再畫一次');
+      }
       const flagged = STRONG.some(w => msg.toLowerCase().replace(/\s/g, '').includes(w));
       const o = { id: rid(12), treeId: tree.treeId, seq: ornsOf(tree.treeId).length + 1, ornament: p.ornament,
                   nickname: String(p.nickname || '').trim().slice(0, 12), message: msg, isPublic: !!p.isPublic,
-                  sender: p.senderToken, createdAt: now, status: flagged ? 'flagged' : 'ok',
+                  sender: p.senderToken, createdAt: now, drawing, status: flagged ? 'flagged' : 'ok',
                   reason: flagged ? '含有不友善字詞' : '', reported: 0 };
       d.ornaments.push(o); save(d);
       return { id: o.id, seq: o.seq };
@@ -134,7 +140,7 @@ async function mock(action, p) {
     case 'getMine':
       needTree();
       return ornsOf(tree.treeId).filter(o => o.sender === p.senderToken)
-        .map(o => ({ id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname, message: o.message, isPublic: o.isPublic, createdAt: o.createdAt }));
+        .map(o => ({ id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname, message: o.message, isPublic: o.isPublic, createdAt: o.createdAt, drawing: o.drawing || null }));
     case 'report': {
       needTree();
       const o = d.ornaments.find(x => x.id === p.ornamentId); if (o) { o.reported++; save(d); }
@@ -150,7 +156,7 @@ async function mock(action, p) {
         tree: pub(tree), unlocked, stats, invite: tree.invite, inviteLeft: 3 - tree.inviteCount,
         teaser: tree.teaser, recap: unlocked ? tree.recap : null, hasEmail: !!tree.email,
         ornaments: unlocked ? list.map(o => ({ id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname,
-          message: o.message, isPublic: o.isPublic, createdAt: o.createdAt, status: o.status, reason: o.reason, reported: o.reported })) : null
+          message: o.message, isPublic: o.isPublic, createdAt: o.createdAt, status: o.status, reason: o.reason, reported: o.reported, drawing: o.drawing || null })) : null
       };
     }
     case 'ownerUpdate': {

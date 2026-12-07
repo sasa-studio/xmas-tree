@@ -20,6 +20,7 @@ var CFG = {
   PER_TREE_PER_DAY: 300,       // 單棵樹每天最多收幾顆（防灌爆）
   TREES_PER_HOUR: 60,          // 全站每小時最多建幾棵樹
   REPORT_HIDE_THRESHOLD: 2,    // 被檢舉幾次就從公開檢視隱藏
+  MAX_DRAWING: 40000,          // 手繪吊飾 data URL 最長字數（約 30KB 圖檔，Sheets 一格上限 5 萬字）
   WRITES_PER_MIN: 40,          // 全站每分鐘最多幾次寫入（掛吊飾＋建樹），保護 Apps Script 配額
   DEFAULT_TZ: 'Asia/Taipei'
 };
@@ -77,6 +78,8 @@ var SHEETS = {
   ornaments: ['id', 'tree_id', 'seq', 'ornament', 'nickname', 'message', 'is_public',
               'sender_hash', 'created_at', 'mod_status', 'mod_reason', 'mod_attempts', 'reported_count'],
   reports: ['ornament_id', 'tree_id', 'reason', 'created_at'],
+  // 手繪吊飾的圖另外存：ornaments 表每次都整張讀，圖放這裡才不會拖慢所有請求
+  drawings: ['ornament_id', 'tree_id', 'data', 'created_at'],
   ai_log: ['time', 'feature', 'tree_id', 'status', 'ms', 'note'],
   // 名單：開箱提醒（tree_id 有值）＋願意收新作品通知（news=true）。email 只存在這裡，不回傳給前端。
   subscribers: ['email', 'source', 'tree_id', 'news', 'created_at', 'notified_at', 'unsubscribed']
@@ -239,9 +242,12 @@ function cleanEmail_(v) {
 function getTree_(req) {
   var tree = findTree_(req.treeId);
   var orns = ornamentsOf_(tree.tree_id);
+  var pics = hasDrawing_(orns) ? drawingsOf_(tree.tree_id) : {};
   return {
     tree: publicTree_(tree, orns.length),
     ornaments: orns.map(function (o) {
+      // 手繪吊飾：被樹主隱藏、或被檢舉達門檻，就只顯示預設外框
+      var showPic = o.mod_status !== 'hidden' && Number(o.reported_count || 0) < CFG.REPORT_HIDE_THRESHOLD;
       // 解鎖前誰都看不到內容（就算寄件人選了公開也一樣）
       var showMsg = Date.now() >= Number(tree.unlock_at) && isTrue_(o.is_public) && o.mod_status === 'ok' &&
                     Number(o.reported_count || 0) < CFG.REPORT_HIDE_THRESHOLD;
@@ -251,7 +257,8 @@ function getTree_(req) {
         ornament: o.ornament,
         nickname: o.nickname || '',
         isPublic: isTrue_(o.is_public),
-        message: showMsg ? o.message : null
+        message: showMsg ? o.message : null,
+        drawing: o.ornament === 'drawing' && showPic ? (pics[o.id] || null) : null
       };
     })
   };
@@ -300,7 +307,11 @@ function addOrnament_(req) {
   if (now >= Number(tree.close_at)) throw userErr_('CLOSED', '這棵樹已經截止收件');
 
   var T = THEMES[tree.theme] || THEMES.classic;
-  if (T.ornaments.indexOf(req.ornament) < 0) throw userErr_('BAD_ORNAMENT', '請選一顆吊飾');
+  var drawing = null;
+  if (req.ornament === 'drawing' && tree.theme !== 'lantern') {
+    drawing = cleanDrawing_(req.drawing);
+    if (!drawing) throw userErr_('BAD_DRAWING', '畫的圖讀不到，請再畫一次');
+  } else if (T.ornaments.indexOf(req.ornament) < 0) throw userErr_('BAD_ORNAMENT', '請選一顆吊飾');
   var msg = cleanText_(req.message, CFG.MAX_MSG, true);
   if (!msg) throw userErr_('EMPTY', '請寫下你的祝福');
   var nick = cleanText_(req.nickname, CFG.MAX_NICK);
@@ -336,6 +347,7 @@ function addOrnament_(req) {
       reported_count: 0
     };
     appendRow_('ornaments', row);
+    if (drawing) appendRow_('drawings', { ornament_id: row.id, tree_id: tree.tree_id, data: drawing, created_at: now });
     return { id: row.id, seq: row.seq };
   } finally {
     lock.releaseLock();
@@ -348,11 +360,12 @@ function getMine_(req) {
   var token = String(req.senderToken || '');
   if (!token) return [];
   var h = hash_(tree.tree_id + ':' + token);
-  return ornamentsOf_(tree.tree_id)
-    .filter(function (o) { return o.sender_hash === h; })
-    .map(function (o) {
+  var mine = ornamentsOf_(tree.tree_id).filter(function (o) { return o.sender_hash === h; });
+  var pics = hasDrawing_(mine) ? drawingsOf_(tree.tree_id) : {};
+  return mine.map(function (o) {
       return { id: o.id, seq: Number(o.seq), ornament: o.ornament, nickname: o.nickname,
-               message: o.message, isPublic: isTrue_(o.is_public), createdAt: Number(o.created_at) };
+               message: o.message, isPublic: isTrue_(o.is_public), createdAt: Number(o.created_at),
+               drawing: o.ornament === 'drawing' ? (pics[o.id] || null) : null };
     });
 }
 
@@ -395,8 +408,10 @@ function ownerGet_(req) {
 
   // ★ 封存：解鎖前絕不回傳訊息內容
   if (unlocked) {
+    var pics = hasDrawing_(orns) ? drawingsOf_(tree.tree_id) : {};
     out.ornaments = orns.map(function (o) {
       return {
+        drawing: o.ornament === 'drawing' ? (pics[o.id] || null) : null,
         id: o.id, seq: Number(o.seq), ornament: o.ornament, nickname: o.nickname || '',
         message: o.message, isPublic: isTrue_(o.is_public), createdAt: Number(o.created_at),
         status: o.mod_status, reason: o.mod_reason || '', reported: Number(o.reported_count || 0)
@@ -533,14 +548,14 @@ function ss_() {
 /** 新增欄位時自動補上標題列（每 6 小時最多檢查一次）。 */
 function ensureHeaders_(ss) {
   var cache = CacheService.getScriptCache();
-  if (cache.get('hdr:v3')) return;
+  if (cache.get('hdr:v4')) return;
   Object.keys(SHEETS).forEach(function (name) {
     var sh = ss.getSheetByName(name) || ss.insertSheet(name);
     var want = SHEETS[name];
     var have = sh.getRange(1, 1, 1, want.length).getValues()[0];
     if (want.some(function (h, i) { return have[i] !== h; })) sh.getRange(1, 1, 1, want.length).setValues([want]);
   });
-  cache.put('hdr:v3', '1', 21600);
+  cache.put('hdr:v4', '1', 21600);
 }
 
 function readAll_(name) {
@@ -592,6 +607,42 @@ function findOrnamentRow_(treeId, ornamentId) {
   var o = ornamentsOf_(treeId).filter(function (x) { return String(x.id) === String(ornamentId); })[0];
   if (!o) throw userErr_('NO_ORNAMENT', '找不到這顆吊飾');
   return { row: o._row, obj: o };
+}
+
+// ────────────────────────────── 手繪吊飾 ──────────────────────────────
+
+/** 只收 PNG／WebP 的 data URL，檢查長度與檔頭，其餘一律拒收。 */
+function cleanDrawing_(v) {
+  var s = String(v || '');
+  if (s.length > CFG.MAX_DRAWING) return null;
+  var m = s.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+\/]+={0,2})$/);
+  if (!m) return null;
+  var b;
+  try { b = Utilities.base64Decode(m[2]); } catch (e) { return null; }
+  if (b.length < 32) return null;
+  var hex = function (i, n) { return b.slice(i, i + n).map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); };
+  var ok = m[1] === 'png' ? hex(0, 8) === '89504e470d0a1a0a' : (hex(0, 4) === '52494646' && hex(8, 4) === '57454250');
+  return ok ? s : null;
+}
+
+function hasDrawing_(orns) {
+  return orns.some(function (o) { return o.ornament === 'drawing'; });
+}
+
+/** 這棵樹的手繪圖 { ornament_id: data }。用 TextFinder 只讀相關列，不整張讀。 */
+function drawingsOf_(treeId) {
+  var sh = ss_().getSheetByName('drawings');
+  var out = {};
+  var last = sh.getLastRow();
+  if (last < 2) return out;
+  var cells = sh.getRange(2, 2, last - 1, 1).createTextFinder(String(treeId)).matchEntireCell(true).findAll();
+  if (!cells.length) return out;
+  var rows = cells.map(function (c) { return 'A' + c.getRow() + ':C' + c.getRow(); });
+  sh.getRangeList(rows).getRanges().forEach(function (r) {
+    var v = r.getValues()[0];
+    out[v[0]] = v[2];
+  });
+  return out;
 }
 
 // ────────────────────────────── 排行榜 ──────────────────────────────
