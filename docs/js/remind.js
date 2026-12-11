@@ -27,6 +27,7 @@ export function setupRemind({ btn, treeId, owner, unlocked, lantern = false }) {
             <input id="remindEmail" type="email" maxlength="100" placeholder="you@example.com" autocomplete="email" required>
           </label>
           <label class="check"><input type="checkbox" id="remindNews"> 也想收到沙沙跟朋友的新作品通知，隨時可以取消</label>
+          <p class="fine privacy-note">只用來提醒的信箱在活動結束 90 天後刪除。<a href="privacy.html" target="_blank" rel="noopener">個資說明</a></p>
           <button class="btn primary big block" id="remindSend" type="submit">提醒我</button>
         </form>
       </div>`, { label: '留下信箱提醒開箱' });

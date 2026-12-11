@@ -3,6 +3,7 @@
  *
  * 建樹時留 email 的人，在樹解鎖後（每小時檢查一次）會收到一封提醒信。
  * 每封信附「取消訂閱」連結（Web App 網址 ?unsub=…&sig=…），點了就不再寄任何信。
+ * 過期信箱由 purgeOldEmails 每天清除（見個資說明頁 docs/privacy.html）。
  *
  * 指令碼屬性：
  *   SITE_URL       前端網址，例如 https://jacky26822865.github.io/xmas-tree/（結尾要有 /）
@@ -16,6 +17,36 @@ function setupMail() {
     return t.getHandlerFunction() === 'sendUnlockMails';
   });
   if (!exists) ScriptApp.newTrigger('sendUnlockMails').timeBased().everyHours(1).create();
+  var purge = ScriptApp.getProjectTriggers().some(function (t) {
+    return t.getHandlerFunction() === 'purgeOldEmails';
+  });
+  if (!purge) ScriptApp.newTrigger('purgeOldEmails').timeBased().everyDays(1).atHour(4).create();
+}
+
+/** 保存期限：只用來通知解鎖的信箱，解鎖後幾天刪除（個資說明頁寫 90 天，要改兩邊一起改）。 */
+var EMAIL_KEEP_DAYS = 90;
+
+/**
+ * 每天執行：刪除過期的信箱。
+ * 有勾「新作品通知」而且沒取消的人保留；其餘在樹解鎖 EMAIL_KEEP_DAYS 天後清空 email 欄。
+ */
+function purgeOldEmails() {
+  var now = Date.now();
+  var keepMs = EMAIL_KEEP_DAYS * 24 * 3600 * 1000;
+  var trees = {};
+  readAll_('trees').forEach(function (t) { trees[String(t.tree_id)] = t; });
+  var n = 0;
+  readAll_('subscribers').forEach(function (s) {
+    if (!s.email || !s.tree_id) return;
+    if (isTrue_(s.news) && !isTrue_(s.unsubscribed)) return;
+    var t = trees[String(s.tree_id)];
+    var unlockAt = t ? Number(t.unlock_at) : 0;
+    if (t && !(unlockAt > 0)) return;            // 找得到樹但沒有解鎖時間：保守不刪
+    if (t && now < unlockAt + keepMs) return;    // 還沒到期
+    updateRow_('subscribers', s._row, { email: '' });  // 樹已不存在，或已過期
+    n++;
+  });
+  if (n) console.log('已刪除過期信箱 ' + n + ' 筆');
 }
 
 /** 排程執行：寄開箱提醒信給已解鎖、還沒通知過的樹主人。 */

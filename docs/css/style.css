@@ -510,3 +510,12 @@ body[data-dark="0"] .cta-own { color: #fff; }
   background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
 .dp-size i { display: inline-block; width: var(--w); height: var(--w); border-radius: 50%; background: currentColor; }
 .dp-size.on, .dp-btn.on { border-color: var(--berry); color: var(--berry-deep); background: #fff2f5; }
+
+/* 個資說明頁與表單下方的告知小字 */
+.privacy-note a { color: inherit; text-decoration: underline; }
+.page-privacy { background: #fffaf3; min-height: 100vh; margin: 0; }
+.privacy { max-width: 640px; margin: 0 auto; padding: 24px 20px 48px; line-height: 1.8; color: #3b2f2f; }
+.privacy h1 { font-size: 26px; margin: 12px 0 4px; }
+.privacy ol { padding-left: 1.3em; }
+.privacy li { margin: 10px 0; }
+.privacy a { color: #c23a5a; }
