@@ -41,13 +41,14 @@ async function load({ launch = false } = {}) {
       api('getMine', { treeId: id, senderToken: senderToken() }).catch(() => [])
     ]);
     if (pub.tree.theme !== 'lantern') { location.replace('tree.html?t=' + encodeURIComponent(id)); return; }
-    S.tree = pub.tree; S.wishes = pub.ornaments; S.mine = mine;
-    S.owner = null;
+    // 主人資料先放區域變數，全部拿到才一起換掉：重新載入的空檔裡 S.owner 不會變成 null（否則主人會被當成訪客、跳出「也放一盞」）
+    let owner = null;
     const code = getOwnerCode(id);
     if (code) {
-      try { S.owner = await api('ownerGet', { treeId: id, ownerCode: code }); }
+      try { owner = await api('ownerGet', { treeId: id, ownerCode: code }); }
       catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(id); }
     }
+    S.tree = pub.tree; S.wishes = pub.ornaments; S.mine = mine; S.owner = owner;
   } catch (e) {
     if (e.code === 'NO_TREE') return notFound();
     toast(e.message);
@@ -187,7 +188,7 @@ $('#addBtn').addEventListener('click', () => {
       <select id="tone" aria-label="語氣">${Object.entries(WISH_TONES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
       <button type="button" class="btn sm" id="tplBtn">給我一句</button>
     </div>
-    <textarea id="msg" rows="4" maxlength="300" placeholder="想祝他新的一年怎麼樣？1/1 零點才會打開"></textarea>
+    <textarea id="msg" rows="4" maxlength="300" placeholder="${unlocked() ? '想祝他新的一年怎麼樣？' : '想祝他新的一年怎麼樣？1/1 零點才會打開'}"></textarea>
     <div class="counter"><span id="cnt">0</span>/300</div>
     <label class="field inline"><span class="lbl">暱稱</span><input id="nick" maxlength="12" placeholder="留空就是匿名"></label>
     <label class="check"><input type="checkbox" id="pub"> 開燈後也讓其他訪客看得到（預設只有天燈主人看得到）</label>
@@ -216,7 +217,7 @@ $('#addBtn').addEventListener('click', () => {
         isPublic: $('#pub', m.el).checked, senderToken: senderToken(), turnstile: getTs()
       });
       m.close();
-      toast('放上去了，1/1 零點他就會看到');
+      toast(unlocked() ? '放上去了，天燈主人現在就看得到' : isOwner() ? '放上去了，1/1 零點跟大家的願望一起升空' : '放上去了，1/1 零點他就會看到');
       await load();
       const el = $(`.ny-wish[data-id="${CSS.escape(r.id)}"]`);
       if (el) el.classList.add('rise-in');

@@ -387,6 +387,8 @@ body[data-theme=chinchilla] { --berry: #e0648a; --berry-deep: #b2466b; }
 .home-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .explore-link { display: inline-block; margin-top: 14px; pointer-events: auto; font-weight: 700; font-size: 15px; color: inherit; text-decoration: none;
   background: var(--glass); color: var(--ink); text-shadow: none; padding: 8px 16px; border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.explore-link.ny-entry { display: inline-flex; align-items: center; gap: 6px; background: rgba(255, 236, 200, .92); color: #7a2a12; }
+.explore-link.ny-entry img { width: 22px; height: 22px; object-fit: contain; }
 .page-explore { min-height: 100vh; color: #fff;
   background: linear-gradient(rgba(14, 26, 48, .55), rgba(14, 26, 48, .92) 420px), url('../assets/bg/night.webp') center top / cover fixed, var(--pine); }
 .ex-head { max-width: 1040px; margin: 0 auto; padding: 34px 20px 10px; }
