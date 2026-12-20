@@ -151,10 +151,11 @@ function moderateBatch_(batch) {
   return results;
 }
 
-/** 送審用的文字：只留到 300 字、換行改空白、去掉 emoji 和容易被當成程式語法的符號。 */
+/** 送審用的文字：只留到 300 字、換行改空白、去掉看不見的字元、emoji 和容易被當成程式語法的符號。 */
 function modText_(msg) {
   return Array.from(String(msg)).slice(0, 300).join('')
     .replace(/\n+/g, ' ')
+    .replace(INVISIBLE_RE, '')
     .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
     .replace(/["'`{}\[\]<>;=|$%\\]/g, ' ')
     .replace(/\s+/g, ' ').trim();

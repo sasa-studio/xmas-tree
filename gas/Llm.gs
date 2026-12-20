@@ -221,8 +221,17 @@ function wafSafe_(s) {
     .replace(/[{}]/g, function (c) { return c === '{' ? '｛' : '｝'; })
     .replace(/;/g, '；').replace(/\|/g, '｜').replace(/\$/g, '＄')
     .replace(/--/g, '－－').replace(/\/\*/g, '／＊')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(INVISIBLE_RE, '');
 }
+
+/**
+ * 看不見的格式字元：零寬空白、字詞連接符（U+2060，常夾在網路複製來的顏文字裡）、
+ * 文字方向控制、BOM、變體選擇符等。對模型沒有意義，又容易被 WAF 當成規避手法，
+ * 所以送出前一律拿掉（只影響送給 AI 的文字，留言本身不變）。
+ * 2026-12-06 被 WAF 擋下的那則留言「◉⁠‿⁠◉」就夾著兩個 U+2060。
+ */
+var INVISIBLE_RE = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF0-\uFFFB]/g;
 
 /** 從模型回覆中取出第一段 JSON（模型偶爾會加 ```json 包裝）。 */
 function extractJson_(text) {
