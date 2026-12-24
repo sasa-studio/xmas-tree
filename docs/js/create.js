@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { igCardHtml, whenQrReady } from './promo.js';
 import { THEMES, LABELS, ornLabel, SNOW_LEVELS, BACKGROUNDS, renderBackdrop, renderScene, ornamentSvg, snowLevel, isDarkBg, esc } from './art.js';
-import { api, DEMO, setOwnerCode, senderToken } from './api.js';
+import { api, DEMO, setOwnerCode, safeSet, senderToken } from './api.js';
 import { keywordDesign } from './design.js';
 import { $, toast, busy, copyText, mountTurnstile } from './ui.js';
 import { treeUrl, lineShareUrl, systemShare } from './share.js';
@@ -161,6 +161,7 @@ $('#createForm').addEventListener('submit', async e => {
       email, emailNews: $('#emailNews').checked
     });
     setOwnerCode(r.treeId, r.ownerCode);
+    safeSet('xt_mine_' + r.treeId, '1');   // 在這台裝置種的樹：開箱前不用再確認（見 tree.js）
     showResult(r, name);
   } catch (err) {
     toast(err.message);

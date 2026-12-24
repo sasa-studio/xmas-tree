@@ -57,7 +57,9 @@ export function senderToken() {
 
 export function getOwnerCode(treeId) { return safeGet('xt_owner_' + treeId); }
 export function setOwnerCode(treeId, code) { safeSet('xt_owner_' + treeId, code); }
-export function forgetOwnerCode(treeId) { try { localStorage.removeItem('xt_owner_' + treeId); } catch (e) {} }
+export function forgetOwnerCode(treeId) {
+  try { localStorage.removeItem('xt_owner_' + treeId); localStorage.removeItem('xt_mine_' + treeId); } catch (e) {}
+}
 
 export function safeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 export function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -113,7 +115,7 @@ async function mock(action, p) {
         tree: pub(tree),
         ornaments: ornsOf(tree.treeId).map(o => ({
           id: o.id, seq: o.seq, ornament: o.ornament, nickname: o.nickname, isPublic: o.isPublic,
-          message: isUnlocked(tree) && o.isPublic && o.status === 'ok' ? o.message : null,
+          message: tree.theme === 'lantern' && isUnlocked(tree) && o.isPublic && o.status === 'ok' ? o.message : null,
           drawing: o.status !== 'hidden' && (o.reported || 0) < 2 ? (o.drawing || null) : null
         }))
       };

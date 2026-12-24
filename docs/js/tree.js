@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { THEMES, LABELS, ornLabel, PER_PAGE, SNOW_LEVELS, CHAR_ASSETS, XMAS_CHARS, renderScene, renderBackdrop, ornamentSvg, snowLevel, isDarkBg, esc, withDrawings } from './art.js';
-import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
+import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, safeGet, safeSet, demoUnlocked, setDemoUnlocked } from './api.js';
 import { RELATIONS, TONES, randomTemplate } from './templates.js';
 import { $, $$, toast, modal, copyText, countdownText, fmtDate, busy, mountTurnstile } from './ui.js';
 import { treeUrl, lineShareUrl, systemShare, downloadCard } from './share.js';
@@ -21,7 +21,12 @@ if (hashCode && treeId) {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-const S = { tree: null, ornaments: [], mine: [], owner: null, ai: { enabled: false }, loaded: false };
+// 這台裝置確認過「我是樹主」：在這裡種的樹、或開箱前按過「這是我的樹」。沒確認過就不顯示祝福內容。
+// 寫在這裡而不是 api.js：瀏覽器可能還快取著舊 api.js，少一個 export 整頁會壞掉。
+const ownerConfirmed = id => safeGet('xt_mine_' + id) === '1';
+const confirmOwner = id => safeSet('xt_mine_' + id, '1');
+
+const S = { tree: null, ornaments: [], mine: [], owner: null, held: null, ai: { enabled: false }, loaded: false };
 
 const stage = window.__stage = new Stage($('#stage'), {
   interactive: true,
@@ -65,7 +70,7 @@ async function load({ grow = false } = {}) {
     if (pub.tree.theme === 'lantern') { location.replace('lantern.html?t=' + encodeURIComponent(treeId) + location.hash); return; }
     S.tree = pub.tree; S.ornaments = withDrawings(pub.ornaments); S.mine = withDrawings(mine); S.ai = ai;
     const code = getOwnerCode(treeId);
-    S.owner = null;
+    S.owner = S.held = null;
     if (code) {
       try {
         S.owner = await api('ownerGet', { treeId, ownerCode: code });
@@ -73,7 +78,10 @@ async function load({ grow = false } = {}) {
       }
       catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(treeId); }
     }
+    // 解鎖後、這台裝置還沒確認過是樹主：先不顯示任何祝福，問過再打開（擋誤傳的管理連結）
+    if (S.owner && S.owner.unlocked && !ownerConfirmed(treeId)) { S.held = S.owner; S.owner = null; }
     await render(grow);
+    if (S.held) { viaLink = false; setTimeout(askOwner, 600); }
     if (viaLink && S.owner) { viaLink = false; setTimeout(linkNotice, 600); }
   } catch (e) {
     if (e.code === 'NO_TREE') return notFound();
@@ -88,14 +96,30 @@ function linkNotice() {
     <p>這台裝置現在可以管理「${esc(S.tree.name)}」：開箱、暫停收件、換裝飾。</p>
     <p class="fine">如果這不是你的樹（例如朋友不小心把管理連結傳給你），請按「這不是我的樹」，並提醒他之後只分享樹的連結。</p>
     <div class="row-btns"><button class="btn primary" id="lnMine">這是我的樹</button><button class="btn" id="lnNot">這不是我的樹</button></div>`, { label: '管理連結提醒' });
-  $('#lnMine', m.el).addEventListener('click', () => m.close());
+  $('#lnMine', m.el).addEventListener('click', () => { confirmOwner(treeId); m.close(); });
   $('#lnNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
+}
+
+/** 開箱前確認一次：這台裝置有管理碼，但沒確認過是不是樹主。 */
+function askOwner() {
+  if (!S.held) return;
+  const m = modal(`<h2>這是你的樹嗎？</h2>
+    <p>「${esc(S.tree.name)}」可以開箱了。打開會看到朋友寫給樹主的所有祝福，只有樹主可以看。</p>
+    <p class="fine">如果是朋友不小心把管理連結傳給你，請按「這不是我的樹」。</p>
+    <div class="row-btns"><button class="btn primary" id="aoMine">這是我的樹</button><button class="btn" id="aoNot">這不是我的樹</button></div>`, { label: '開箱前確認' });
+  $('#aoMine', m.el).addEventListener('click', () => {
+    confirmOwner(treeId);
+    S.owner = S.held; S.held = null;
+    m.close();
+    render();
+  });
+  $('#aoNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
 }
 
 /** 從這台裝置移除管理權（只刪本機存的管理碼，不影響樹和樹主）。 */
 function dropOwner() {
   forgetOwnerCode(treeId);
-  S.owner = null;
+  S.owner = S.held = null;
   toast('已從這台裝置移除管理權');
   load();
 }
@@ -132,9 +156,10 @@ async function render(grow) {
   $('#addBtn').hidden = !t.accepting;
   $('#mineBtn').hidden = !S.mine.length;
   $('#mineBtn').innerHTML = `我掛的 <span class="badge">${S.mine.length}</span>`;
-  $('#ownerBtn').hidden = !isOwner();
-  $('#ctaOwn').hidden = isOwner();
+  $('#ownerBtn').hidden = !isOwner() && !S.held;
+  $('#ctaOwn').hidden = isOwner() || !!S.held;
   setupRemind({ btn: $('#ctaRemind'), treeId: treeId, owner: S.owner, unlocked: unlocked(), lantern: false });
+  if (S.held) $('#ownerBtn').textContent = '開箱';
   if (isOwner()) {
     const f = S.owner.stats.flagged;
     $('#ownerBtn').innerHTML = unlocked() ? '開箱' : `管理${f ? ` <span class="badge">${f}</span>` : ''}`;
@@ -185,9 +210,7 @@ function showOrnament(id) {
   if (isOwner() && unlocked()) {
     body = messageBlock(o);
   } else if (mine) {
-    body = `<p class="msg">${esc(mine.message)}</p><p class="fine">這是你寫的，只有你和樹的主人看得到${mine.isPublic ? '，你也選了聖誕節後公開給其他訪客' : ''}。</p>`;
-  } else if (o.message) {
-    body = `<p class="msg">${esc(o.message)}</p><p class="fine">寄件人選擇公開這則祝福。<a href="#" class="report" data-id="${esc(o.id)}">檢舉</a></p>`;
+    body = `<p class="msg">${esc(mine.message)}</p><p class="fine">這是你寫的，只有你和樹的主人看得到。</p>`;
   } else {
     body = `<p class="sealed">這是寫給「${esc(S.tree.name)}」的祝福<br>${unlocked() ? '只有樹的主人看得到' : '聖誕節才會打開'}</p>`;
   }
@@ -299,7 +322,7 @@ $('#addBtn').addEventListener('click', () => {
     <textarea id="msg" rows="4" maxlength="300" placeholder="想對他說什麼？聖誕節才會打開"></textarea>
     <div class="counter"><span id="cnt">0</span>/300</div>
     <label class="field inline"><span class="lbl">暱稱</span><input id="nick" maxlength="12" placeholder="留空就是匿名"></label>
-    <label class="check"><input type="checkbox" id="pub"> 聖誕節開箱後也讓其他訪客看得到（預設只有樹的主人看得到）</label>
+    <p class="fine">祝福內容只有樹的主人看得到。</p>
     <div id="addTs" class="ts"></div>
     <button class="btn primary big block" id="send">掛上去</button>
     <p class="fine">送出後不能修改。不友善的內容會被 AI 標記，樹的主人可以選擇不看。</p>`, { wide: true, label: '掛上祝福' });
@@ -342,7 +365,7 @@ $('#addBtn').addEventListener('click', () => {
     try {
       const r = await api('addOrnament', {
         treeId, ornament: chosen, drawing, message, nickname: $('#nick', m.el).value.trim(),
-        isPublic: $('#pub', m.el).checked, senderToken: senderToken(), turnstile: getTs()
+        senderToken: senderToken(), turnstile: getTs()
       });
       m.close();
       toast('掛好了，聖誕節他就會看到');
@@ -377,7 +400,7 @@ function showAfterHang() {
 $('#mineBtn').addEventListener('click', () => {
   modal(`<h2>我掛的祝福</h2>${S.mine.map(o => `
     <div class="mine-item">${ornamentSvg(o.ornament, 56)}<div><p>${esc(o.message)}</p>
-    <small>${o.nickname ? '署名 ' + esc(o.nickname) : '匿名'}，${o.isPublic ? '聖誕節後公開' : '只有樹的主人看得到'}</small></div></div>`).join('')}`);
+    <small>${o.nickname ? '署名 ' + esc(o.nickname) : '匿名'}，只有樹的主人看得到</small></div></div>`).join('')}`);
 });
 
 // ─────────────────────────── 分享 ───────────────────────────
@@ -422,7 +445,7 @@ $('#shareBtn').addEventListener('click', () => {
 
 // ─────────────────────────── 樹主人 ───────────────────────────
 
-$('#ownerBtn').addEventListener('click', ownerSheet);
+$('#ownerBtn').addEventListener('click', () => (S.held ? askOwner() : ownerSheet()));
 
 function ownerSheet() {
   const o = S.owner, st = o.stats, t = S.tree;
