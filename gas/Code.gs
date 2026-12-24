@@ -248,8 +248,9 @@ function getTree_(req) {
     ornaments: orns.map(function (o) {
       // 手繪吊飾：被樹主隱藏、或被檢舉達門檻，就只顯示預設外框
       var showPic = o.mod_status !== 'hidden' && Number(o.reported_count || 0) < CFG.REPORT_HIDE_THRESHOLD;
-      // 解鎖前誰都看不到內容（就算寄件人選了公開也一樣）
-      var showMsg = Date.now() >= Number(tree.unlock_at) && isTrue_(o.is_public) && o.mod_status === 'ok' &&
+      // 聖誕樹：祝福內容只給樹主（ownerGet）和寄件人自己（getMine），這裡一律不回傳，舊資料選了公開也一樣。
+      // 新年天燈：開燈後才回傳寄件人選擇公開的願望。
+      var showMsg = tree.theme === 'lantern' && Date.now() >= Number(tree.unlock_at) && isTrue_(o.is_public) && o.mod_status === 'ok' &&
                     Number(o.reported_count || 0) < CFG.REPORT_HIDE_THRESHOLD;
       return {
         id: o.id,
