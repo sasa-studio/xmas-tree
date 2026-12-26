@@ -1,6 +1,6 @@
 // 新年天燈：天燈頁（朋友寫願望、1/1 開燈）
 import { CONFIG } from './config.js';
-import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked } from './api.js';
+import { api, DEMO, senderToken, getOwnerCode, setOwnerCode, forgetOwnerCode, demoUnlocked, setDemoUnlocked, safeGet, safeSet } from './api.js';
 import { $, $$, toast, modal, copyText, countdownText, busy, mountTurnstile } from './ui.js';
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml } from './promo.js';
@@ -20,7 +20,11 @@ if (hashCode && id) {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-const S = { tree: null, wishes: [], mine: [], owner: null, launched: false };
+// 這台裝置確認過「我是天燈主人」：在這裡放的燈、或開燈前按過「這是我的天燈」。沒確認過就不顯示願望（同聖誕樹 PR #16）。
+const ownerConfirmed = () => safeGet('xt_mine_' + id) === '1';
+const confirmOwner = () => safeSet('xt_mine_' + id, '1');
+
+const S = { tree: null, wishes: [], mine: [], owner: null, held: null, loading: false, nextTry: 0 };
 const isOwner = () => !!S.owner;
 const unlocked = () => (S.owner ? S.owner.unlocked : (demoUnlocked() || Date.now() >= S.tree.unlockAt));
 
@@ -35,6 +39,7 @@ if (DEMO) {
 
 async function load({ launch = false } = {}) {
   if (!id) return notFound();
+  S.loading = true;
   try {
     const [pub, mine] = await Promise.all([
       api('getTree', { treeId: id }),
@@ -48,13 +53,22 @@ async function load({ launch = false } = {}) {
       try { owner = await api('ownerGet', { treeId: id, ownerCode: code }); }
       catch (e) { if (e.code === 'NOT_OWNER') forgetOwnerCode(id); }
     }
-    S.tree = pub.tree; S.wishes = pub.ornaments; S.mine = mine; S.owner = owner;
+    S.tree = pub.tree; S.wishes = pub.ornaments; S.mine = mine; S.owner = owner; S.held = null;
+    if (owner && owner.unlocked && !ownerConfirmed()) { S.held = owner; S.owner = null; }
   } catch (e) {
     if (e.code === 'NO_TREE') return notFound();
     toast(e.message);
+    if (!S.tree) {   // 第一次就載入失敗：給一個再試的按鈕，不要一直停在「載入中」
+      $('#name').textContent = '載入失敗';
+      $('#pills').innerHTML = '<button type="button" class="pill" id="retry">再試一次</button>';
+      $('#retry').addEventListener('click', () => { $('#name').textContent = '載入中'; $('#pills').innerHTML = ''; load({ launch }); });
+    }
     return;
+  } finally {
+    S.loading = false;
   }
   render(launch);
+  if (S.held) { viaLink = false; setTimeout(askOwner, launch ? 2600 : 600); }
   if (viaLink && S.owner) {
     viaLink = false;
     setTimeout(() => {
@@ -62,16 +76,32 @@ async function load({ launch = false } = {}) {
         <p>這台裝置現在可以管理「${esc(S.tree.name)}」，1/1 也能打開所有願望。</p>
         <p class="fine">如果這不是你的天燈（例如朋友不小心把管理連結傳給你），請按「這不是我的」，並提醒他之後只分享天燈的連結。</p>
         <div class="row-btns"><button class="btn primary" id="lnMine">這是我的天燈</button><button class="btn" id="lnNot">這不是我的</button></div>`, { label: '管理連結提醒' });
-      $('#lnMine', m.el).addEventListener('click', () => m.close());
+      $('#lnMine', m.el).addEventListener('click', () => { confirmOwner(); m.close(); });
       $('#lnNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
     }, 600);
   }
 }
 
+/** 開燈後、看願望前先問一次：管理連結可能是朋友誤傳的，不是主人就不該看到內容。 */
+function askOwner() {
+  if (!S.held) return;
+  const m = modal(`<h2>這是你的天燈嗎？</h2>
+    <p>「${esc(S.tree.name)}」升空了。打開會看到朋友寫給天燈主人的所有願望，只有主人可以看。</p>
+    <p class="fine">如果是朋友不小心把管理連結傳給你，請按「這不是我的」。</p>
+    <div class="row-btns"><button class="btn primary" id="aoMine">這是我的天燈</button><button class="btn" id="aoNot">這不是我的</button></div>`, { label: '看願望前確認' });
+  $('#aoMine', m.el).addEventListener('click', () => {
+    confirmOwner();
+    if (S.held) { S.owner = S.held; S.held = null; }
+    m.close();
+    render();
+  });
+  $('#aoNot', m.el).addEventListener('click', () => { m.close(); dropOwner(); });
+}
+
 /** 從這台裝置移除管理權（只刪本機存的管理碼，不影響天燈和主人）。 */
 function dropOwner() {
   forgetOwnerCode(id);
-  S.owner = null;
+  S.owner = S.held = null;
   toast('已從這台裝置移除管理權');
   load();
 }
@@ -103,16 +133,16 @@ function render(launch) {
   $('#addBtn').hidden = !t.accepting;
   $('#mineBtn').hidden = !S.mine.length || isOwner();   // 主人的按鈕列放不下四顆，主人也很少寫給自己
   $('#mineBtn').innerHTML = `我寫的 <span class="badge">${S.mine.length}</span>`;
-  $('#ownerBtn').hidden = !isOwner();
+  $('#ownerBtn').hidden = !isOwner() && !S.held;
   $('#ownerBtn').textContent = unlocked() ? '看願望' : '管理';
-  $('#ctaOwn').hidden = isOwner();
+  $('#ctaOwn').hidden = isOwner() || !!S.held || Date.now() >= t.closeAt;   // 截止後就建不了新的天燈
   setupRemind({ btn: $('#ctaRemind'), treeId: id, owner: S.owner, unlocked: unlocked(), lantern: true });
 }
 
 function renderPills() {
   const t = S.tree;
   const n = wishList().length;
-  const state = unlocked() ? '🏮 已經升空了' : `🔒 ${countdownText(t.unlockAt)}後升空`;
+  const state = unlocked() ? '🏮 已經升空了' : Date.now() >= t.unlockAt ? '🏮 正在升空…' : `🔒 ${countdownText(t.unlockAt)}後升空`;
   $('#pills').innerHTML = `<span class="pill">✨ ${n} 個願望</span><span class="pill" id="cd">${state}</span>`;
 }
 
@@ -151,6 +181,7 @@ $('#wishes').addEventListener('click', e => {
     if (mine) return showWish(mine, '你寫的願望（只有你和天燈主人看得到）');
     return toast(`這盞燈封存中，${countdownText(S.tree.unlockAt)}後才會打開`);
   }
+  if (w.status === 'flagged') return showFlagged(w);
   if (!w.message) return toast(isOwner() ? '這個願望被隱藏了' : '這個願望只有天燈主人看得到');
   showWish(w);
 });
@@ -169,6 +200,14 @@ function showWish(w, sub = '') {
       </div>
       ${sub ? `<p class="fine">${sub}</p>` : ''}
     </div>`, { label: '新年願望' });
+}
+
+/** 被標記的願望先收起來，主人自己決定要不要看。 */
+function showFlagged(w) {
+  const m = modal(`<h2>這則可能不太友善</h2><p>已經先收起來了，你可以選擇不看。</p>
+    <div class="row-btns"><button class="btn primary" id="fgSkip">不看</button><button class="btn" id="fgShow">還是要看</button></div>`, { label: '不友善的願望' });
+  $('#fgSkip', m.el).addEventListener('click', () => m.close());
+  $('#fgShow', m.el).addEventListener('click', () => { m.close(); showWish(w); });
 }
 
 // ─────────────────────────── 寫願望 ───────────────────────────
@@ -232,13 +271,13 @@ $('#addBtn').addEventListener('click', () => {
 /** 寫完願望後：邀請訪客也放一盞自己的燈，順便追蹤 IG。每次瀏覽一次。 */
 let afterShown = false;
 function showAfterWish() {
-  if (afterShown || isOwner()) return;
+  if (afterShown || isOwner() || S.held || Date.now() >= S.tree.closeAt) return;
   afterShown = true;
   const m = modal(`
     <div class="after-hang">
       <img src="assets/lantern/sasa.webp" alt="" width="110" height="110">
       <h2>願望放上去了！</h2>
-      <p>你也想收到朋友的新年願望嗎？放一盞自己的天燈，1/1 零點一起升空。</p>
+      <p>你也想收到朋友的新年願望嗎？${unlocked() ? '放一盞自己的天燈，1/8 前都收得到。' : '放一盞自己的天燈，1/1 零點一起升空。'}</p>
       <a class="btn primary big block" href="newyear.html">免費放一盞我的天燈</a>
       <button class="btn block" id="later">先不用，繼續看這盞燈</button>
     </div>
@@ -256,7 +295,7 @@ $('#mineBtn').addEventListener('click', () => {
 
 $('#shareBtn').addEventListener('click', () => {
   const url = lanternUrl(id);
-  const text = `🏮 來「${S.tree.name}」寫一句新年願望吧！1/1 零點才會打開～`;
+  const text = `🏮 來「${S.tree.name}」寫一句新年願望吧！${unlocked() ? '' : '1/1 零點才會打開～'}`;
   const m = modal(`
     <h2>分享這盞天燈</h2>
     <div class="copy-row"><input readonly value="${esc(url)}" aria-label="連結"><button class="btn sm" id="cp">複製</button></div>
@@ -274,6 +313,7 @@ $('#shareBtn').addEventListener('click', () => {
 $('#ownerBtn').addEventListener('click', openOwner);
 
 function openOwner() {
+  if (S.held) return askOwner();
   const o = S.owner;
   if (!o) return;
   if (!o.unlocked) {
@@ -302,12 +342,20 @@ function openOwner() {
       </div>`).join('')}</div>`, { wide: true, label: '新年願望' });
 }
 
-// 倒數：每 30 秒更新；時間一到自動重新載入並播放升空
+// 倒數：剩不到一小時每秒更新，其他時候每 30 秒。時間一到自動重新載入並播放升空。
+// 主人的「開了沒」以後端為準，所以要重新載入才會開；沒開成（網路或伺服器忙）每 30 秒再試。
+// 開燈瞬間大家會同時重新載入，隨機錯開 2～8 秒。
+const spread = 2000 + Math.random() * 6000;
+let tick = 0;
 setInterval(() => {
-  if (!S.tree) return;
-  if (!unlocked()) { renderPills(); return; }
-  if (!S.launched && !document.body.classList.contains('is-open')) { S.launched = true; load({ launch: true }); }
-}, 30000);
+  tick++;
+  if (!S.tree || document.body.classList.contains('is-open')) return;
+  const left = S.tree.unlockAt - Date.now();
+  if (left < 3600e3 || tick % 30 === 0) renderPills();
+  if (left + spread > 0 || S.loading || Date.now() < S.nextTry) return;
+  S.nextTry = Date.now() + 30000;
+  load({ launch: true });
+}, 1000);
 
 load({ launch: !DEMO && Date.now() - (Number(sessionStorage.getItem('ny_seen_' + id)) || 0) > 3600e3 });
 try { sessionStorage.setItem('ny_seen_' + id, String(Date.now())); } catch (e) { /* 無痕模式 */ }

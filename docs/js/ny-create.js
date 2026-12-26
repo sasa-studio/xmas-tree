@@ -1,12 +1,24 @@
 // 新年天燈：建立頁
 import { CONFIG } from './config.js';
-import { api, DEMO, setOwnerCode } from './api.js';
+import { api, DEMO, setOwnerCode, safeSet } from './api.js';
 import { $, $$, toast, busy, copyText, mountTurnstile } from './ui.js';
 import { lineShareUrl, systemShare } from './share.js';
 import { igCardHtml, whenQrReady } from './promo.js';
 import { LANTERNS, LANTERN_KEYS, lanternSrc, BUDDIES, BUDDY_KEYS, buddySrc, SCENES, SCENE_KEYS, sceneSrc, lanternUrl } from './lantern-common.js';
 
 if (DEMO) { $('#demoBar').hidden = false; document.body.classList.add('demo-on'); }
+
+// 1/1 之後文案要跟著換：1/1～1/7 還能放（願望馬上看得到），1/8 起到月底不收
+const today = new Date();
+const opened = today.getMonth() === 0;
+const over = opened && today.getDate() >= 8;
+if (opened) {
+  $('.ny-hero p').innerHTML = over ? '今年的天燈已經放完了，謝謝大家一起許願。年底再來放一盞吧。'
+    : '朋友在你的天燈旁放一盞小燈、寫下給你的新年願望。<b>天燈已經升空了</b>，現在寫的願望馬上就能打開，收到 1/7 晚上為止。';
+  $('#createBtn').nextElementSibling.textContent = '建立後會拿到一組管理碼，看願望要用它，記得存好。';
+  $('#email').closest('.field').hidden = true;   // 已經開燈，不用再提醒
+  if (over) { $('#createBtn').disabled = true; $('#createBtn').textContent = '今年的天燈放完了'; }
+}
 
 const state = { style: 'red', buddy: 'sasa_hi', scene: 'pingxi' };
 
@@ -54,6 +66,7 @@ $('#nyForm').addEventListener('submit', async e => {
       email, emailNews: $('#emailNews').checked
     });
     setOwnerCode(r.treeId, r.ownerCode);
+    safeSet('xt_mine_' + r.treeId, '1');   // 在這台裝置放的燈，開燈後不用再問「這是你的天燈嗎」
     showResult(r, name);
   } catch (err) {
     toast(err.message);
@@ -65,7 +78,7 @@ $('#nyForm').addEventListener('submit', async e => {
 function showResult(r, name) {
   const url = lanternUrl(r.treeId);
   const manageUrl = url + '#k=' + r.ownerCode;
-  const text = `🏮 我放了一盞天燈「${name}」，來寫一句新年願望給我吧！1/1 零點才會打開～`;
+  const text = `🏮 我放了一盞天燈「${name}」，來寫一句新年願望給我吧！${opened ? '' : '1/1 零點才會打開～'}`;
   $('#nyForm').hidden = true;
   const box = $('#result');
   box.hidden = false;
@@ -80,7 +93,7 @@ function showResult(r, name) {
     </div>
     <h3>你的管理碼</h3>
     <div class="owner-code">${r.ownerCode}</div>
-    <p class="fine">1/1 看願望要用這組碼。在同一支手機會自動記住，換手機就要輸入，建議截圖存好。</p>
+    <p class="fine">看願望要用這組碼。在同一支手機會自動記住，換手機就要輸入，建議截圖存好。</p>
     <button class="btn sm" id="cpCode">複製管理連結</button>`;
   $('#cpUrl').addEventListener('click', () => copyText(url));
   $('#cpCode').addEventListener('click', () => copyText(manageUrl, '已複製管理連結，別傳給別人喔'));
